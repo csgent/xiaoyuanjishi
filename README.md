@@ -2,6 +2,11 @@
 
 校园闲置互助流转平台后端骨架。传统 Spring MVC + MyBatis 的 WAR 工程，不使用 Spring Boot、任何 starter、Lombok 或前端框架。
 
+## 版本管理
+
+- 远程仓库：<https://github.com/csgent/xiaoyuanjishi>
+- 主分支 `main`，提交信息采用 Conventional Commits（`chore` / `feat` / `docs` / `fix`）。
+
 ## 技术栈
 
 | 组件 | 版本 / 说明 |
