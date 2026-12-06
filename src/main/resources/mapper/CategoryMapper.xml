@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.CategoryMapper">
+
+    <sql id="Base_Column_List">
+        id, category_name, parent_id, sort_no, is_show, created_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Category">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_category
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIds" resultType="com.csu.loop.po.Category">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_category
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+</mapper>

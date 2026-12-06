@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration
+        PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+
+    <settings>
+        <!-- 数据库下划线字段自动映射到 Java 驼峰属性 -->
+        <setting name="mapUnderscoreToCamelCase" value="true"/>
+        <!-- 延迟加载关闭，避免骨架阶段产生不必要的代理对象 -->
+        <setting name="lazyLoadingEnabled" value="false"/>
+        <!-- 允许使用数据库自增主键 -->
+        <setting name="useGeneratedKeys" value="true"/>
+        <!-- 缓存默认关闭，业务阶段按需开启 -->
+        <setting name="cacheEnabled" value="false"/>
+    </settings>
+
+    <!--
+      Mapper XML 统一放到 src/main/resources/mapper/ 下，
+      由 spring-context.xml 的 mapperLocations 扫描加载。
+    -->
+</configuration>

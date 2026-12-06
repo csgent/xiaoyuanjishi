@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ItemImageMapper">
+
+    <sql id="Base_Column_List">
+        id, item_id, img_url, sort_no, created_at
+    </sql>
+
+    <insert id="batchInsert">
+        INSERT INTO t_item_image (item_id, img_url, sort_no)
+        VALUES
+        <foreach collection="images" item="imgUrl" index="index" separator=",">
+            (#{itemId}, #{imgUrl}, #{index})
+        </foreach>
+    </insert>
+
+    <select id="selectByItemId" resultType="com.csu.loop.po.ItemImage">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item_image
+        WHERE item_id = #{itemId}
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="selectByItemIds" resultType="com.csu.loop.po.ItemImage">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item_image
+        WHERE item_id IN
+        <foreach collection="itemIds" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+        ORDER BY item_id ASC, sort_no ASC, id ASC
+    </select>
+
+    <delete id="deleteByItemId">
+        DELETE FROM t_item_image
+        WHERE item_id = #{itemId}
+    </delete>
+</mapper>

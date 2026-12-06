@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.SkillMapper">
+
+    <sql id="Base_Column_List">
+        id, user_id, offer_tags, need_tags, channels, status, created_at, updated_at
+    </sql>
+
+    <!-- 正向：我的可提供标签 命中 对方期望标签 -->
+    <sql id="Forward_Match">
+        <choose>
+            <when test="myOfferTags != null and myOfferTags.size() gt 0">
+                (
+                <foreach collection="myOfferTags" item="tag" separator=" OR ">
+                    FIND_IN_SET(#{tag}, COALESCE(need_tags, '')) &gt; 0
+                </foreach>
+                )
+            </when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+    </sql>
+
+    <!-- 反向：我的期望标签 命中 对方可提供标签 -->
+    <sql id="Reverse_Match">
+        <choose>
+            <when test="myNeedTags != null and myNeedTags.size() gt 0">
+                (
+                <foreach collection="myNeedTags" item="tag" separator=" OR ">
+                    FIND_IN_SET(#{tag}, COALESCE(offer_tags, '')) &gt; 0
+                </foreach>
+                )
+            </when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_skill (user_id, offer_tags, need_tags, channels, status)
+        VALUES (#{userId}, #{offerTags}, #{needTags}, #{channels}, #{status})
+    </insert>
+
+    <select id="selectById" resultType="com.csu.loop.po.Skill">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_skill
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectActiveByUser" resultType="com.csu.loop.po.Skill">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_skill
+        WHERE user_id = #{userId}
+          AND status = 1
+        ORDER BY id
+    </select>
+
+    <select id="selectHallPage" resultType="com.csu.loop.po.Skill">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_skill
+        WHERE status = 1
+          AND user_id &lt;&gt; #{excludeUserId}
+        ORDER BY
+            (CASE
+                WHEN <include refid="Forward_Match"/>
+                 AND <include refid="Reverse_Match"/> THEN 2
+                WHEN <include refid="Forward_Match"/>
+                  OR <include refid="Reverse_Match"/> THEN 1
+                ELSE 0
+            END) DESC,
+            created_at DESC,
+            id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countHall" resultType="long">
+        SELECT COUNT(*)
+        FROM t_skill
+        WHERE status = 1
+          AND user_id &lt;&gt; #{excludeUserId}
+    </select>
+</mapper>

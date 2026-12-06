@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.DonationMapper">
+
+    <sql id="Base_Column_List">
+        id, donor_id, item_id, club_id, purpose, status,
+        credential_no, reject_reason, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="com.csu.loop.po.Donation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_donation (donor_id, item_id, club_id, purpose, status,
+                                credential_no, reject_reason)
+        VALUES (#{donorId}, #{itemId}, #{clubId}, #{purpose}, #{status},
+                #{credentialNo}, #{rejectReason})
+    </insert>
+
+    <select id="selectById" resultType="com.csu.loop.po.Donation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_donation
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByCredentialNo" resultType="com.csu.loop.po.Donation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_donation
+        WHERE credential_no = #{credentialNo}
+    </select>
+
+    <select id="selectByClubAndStatus" resultType="com.csu.loop.po.Donation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_donation
+        WHERE club_id = #{clubId} AND status = #{status}
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByClubAndStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM t_donation
+        WHERE club_id = #{clubId} AND status = #{status}
+    </select>
+
+    <update id="approve">
+        UPDATE t_donation
+        SET status = 1,
+            purpose = #{purpose},
+            credential_no = #{credentialNo}
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <update id="reject">
+        UPDATE t_donation
+        SET status = 2,
+            reject_reason = #{rejectReason}
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <select id="selectLatestCredentialNo" resultType="string">
+        SELECT credential_no
+        FROM t_donation
+        WHERE credential_no LIKE CONCAT(#{prefix}, '%')
+        ORDER BY credential_no DESC
+        LIMIT 1
+        FOR UPDATE
+    </select>
+</mapper>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.OrderMapper">
+
+    <sql id="Base_Column_List">
+        id, order_no, mode, initiator_id, receiver_id, my_item_id, target_item_id,
+        order_status, end_reason, finish_time, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByOrderNo" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        WHERE order_no = #{orderNo}
+    </select>
+
+    <select id="selectByIds" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <update id="complete">
+        UPDATE t_order
+        SET order_status = 3,
+            finish_time = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND order_status = 2
+    </update>
+
+    <update id="updateStatus">
+        UPDATE t_order
+        SET order_status = #{toStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND order_status = #{fromStatus}
+    </update>
+
+    <select id="selectPage" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        ORDER BY id DESC
+        LIMIT #{query.offset}, #{query.pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM t_order
+    </select>
+
+    <select id="countOngoingByItemId" resultType="int">
+        SELECT COUNT(*)
+        FROM t_order
+        WHERE order_status IN (0, 1, 2)
+          AND (my_item_id = #{itemId} OR target_item_id = #{itemId})
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.po.Order"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_order (order_no, mode, initiator_id, receiver_id,
+                             my_item_id, target_item_id, order_status)
+        VALUES (#{orderNo}, #{mode}, #{initiatorId}, #{receiverId},
+                #{myItemId}, #{targetItemId}, #{orderStatus})
+    </insert>
+
+    <select id="selectLatestOrderNo" resultType="java.lang.String">
+        SELECT order_no
+        FROM t_order
+        WHERE order_no LIKE CONCAT(#{prefix}, '%')
+        ORDER BY order_no DESC
+        LIMIT 1
+        FOR UPDATE
+    </select>
+
+    <update id="close">
+        UPDATE t_order
+        SET order_status = #{toStatus},
+            end_reason = #{endReason},
+            finish_time = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND order_status IN
+        <foreach collection="fromStatuses" item="status" open="(" separator="," close=")">
+            #{status}
+        </foreach>
+    </update>
+
+    <select id="selectMine" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        WHERE (initiator_id = #{userId} OR receiver_id = #{userId})
+        <if test="status != null">
+            AND order_status = #{status}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*)
+        FROM t_order
+        WHERE (initiator_id = #{userId} OR receiver_id = #{userId})
+        <if test="status != null">
+            AND order_status = #{status}
+        </if>
+    </select>
+</mapper>

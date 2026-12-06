@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.AppointmentSlotMapper">
+
+    <insert id="ensureSlot">
+        INSERT IGNORE INTO t_appointment_slot (slot_start, place, booked)
+        VALUES (#{slotStart}, #{place}, 0)
+    </insert>
+
+    <update id="tryBookSlot">
+        UPDATE t_appointment_slot
+        SET booked = booked + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE slot_start = #{slotStart}
+          AND place = #{place}
+          AND booked &lt; #{capacity}
+    </update>
+
+    <update id="releaseSlot">
+        UPDATE t_appointment_slot
+        SET booked = booked - 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE slot_start = #{slotStart}
+          AND place = #{place}
+          AND booked &gt; 0
+    </update>
+</mapper>

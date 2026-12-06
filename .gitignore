@@ -1,0 +1,32 @@
+target/
+uploads/
+.idea/
+*.iml
+*.log
+.DS_Store
+
+# 本机数据库与运行数据（不进入版本库）
+/mysql57/
+/_mysql_data/
+/_mysql_tmp/
+
+# 构建产物
+*.war
+*.class
+
+# IDE / 编辑器
+.vscode/
+.classpath
+.project
+.settings/
+
+# 本地验收与调试产物
+/big.png
+/fake.jpg
+/t.png
+/cj*.txt
+/cp.txt
+/m06_regress.py
+/m06_regress2.py
+/mode_test.py
+/regress_m05.py

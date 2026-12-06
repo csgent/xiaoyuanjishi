@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           https://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/context
+           https://www.springframework.org/schema/context/spring-context.xsd
+           http://www.springframework.org/schema/mvc
+           https://www.springframework.org/schema/mvc/spring-mvc.xsd">
+
+    <!-- 子容器只负责 Web 层，避免与根容器重复装配 -->
+    <context:component-scan base-package="com.csu.loop.controller"/>
+
+    <!-- 上传目录与访问前缀由统一配置提供，避免在代码中硬编码 -->
+    <context:property-placeholder location="classpath:upload.properties" file-encoding="UTF-8"/>
+
+    <!-- 注册 HandlerMapping、HandlerAdapter 与 Jackson JSON 消息转换器 -->
+    <mvc:annotation-driven/>
+
+    <!-- Servlet 3+ 标准 multipart 解析，上传大小由容器与 Service 双重校验 -->
+    <bean id="multipartResolver"
+          class="org.springframework.web.multipart.support.StandardServletMultipartResolver"/>
+
+    <!-- 将上传目录暴露为静态资源，返回的 /uploads/... 地址可直接访问 -->
+    <mvc:resources mapping="${upload.url-prefix}/**" location="file:${upload.dir}/"/>
+
+    <!-- JSP 视图：页面统一放在 WEB-INF/views，禁止浏览器直接访问 -->
+    <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+        <property name="prefix" value="/WEB-INF/views/"/>
+        <property name="suffix" value=".jsp"/>
+        <property name="contentType" value="text/html;charset=UTF-8"/>
+    </bean>
+
+    <!-- 本地 Bootstrap / jQuery / 页面样式与脚本，不依赖 CDN，断网也可用 -->
+    <mvc:resources mapping="/static/**" location="/static/"/>
+
+    <!-- 登录态与角色拦截：白名单在拦截器内维护，避免配置与代码两处不一致 -->
+    <mvc:interceptors>
+        <mvc:interceptor>
+            <mvc:mapping path="/api/**"/>
+            <bean class="com.csu.loop.interceptor.LoginInterceptor"/>
+        </mvc:interceptor>
+    </mvc:interceptors>
+</beans>

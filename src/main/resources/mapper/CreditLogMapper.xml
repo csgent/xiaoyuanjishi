@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.CreditLogMapper">
+
+    <insert id="insert" parameterType="com.csu.loop.po.CreditLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_credit_log (user_id, change_value, after_value, rule_code, biz_no, remark)
+        VALUES (#{userId}, #{changeValue}, #{afterValue}, #{ruleCode}, #{bizNo}, #{remark})
+    </insert>
+
+    <select id="countByBizNo" resultType="int">
+        SELECT COUNT(*)
+        FROM t_credit_log
+        WHERE user_id = #{userId}
+          AND rule_code = #{ruleCode}
+          AND biz_no = #{bizNo}
+    </select>
+</mapper>

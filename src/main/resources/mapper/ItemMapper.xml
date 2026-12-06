@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ItemMapper">
+
+    <sql id="Base_Column_List">
+        id, owner_id, title, category_id, condition_level, trade_mode, expect_item,
+        price, campus, trade_place, description, cover_url, status, view_count,
+        is_deleted, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIds" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE id IN
+        <foreach collection="ids" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectByOwnerId" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE owner_id = #{ownerId}
+          AND is_deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE t_item
+        SET status = #{toStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+          AND is_deleted = 0
+    </update>
+
+    <select id="selectPage" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE is_deleted = 0
+        ORDER BY id DESC
+        LIMIT #{query.offset}, #{query.pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item
+        WHERE is_deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.po.Item"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_item (owner_id, title, category_id, condition_level, trade_mode,
+                            expect_item, price, campus, trade_place, description,
+                            status, view_count, is_deleted)
+        VALUES (#{ownerId}, #{title}, #{categoryId}, #{conditionLevel}, #{tradeMode},
+                #{expectItem}, #{price}, #{campus}, #{tradePlace}, #{description},
+                #{status}, #{viewCount}, #{isDeleted})
+    </insert>
+
+    <update id="updateByIdAndOwner" parameterType="com.csu.loop.po.Item">
+        UPDATE t_item
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="categoryId != null">category_id = #{categoryId},</if>
+            <if test="conditionLevel != null">condition_level = #{conditionLevel},</if>
+            <if test="tradeMode != null">trade_mode = #{tradeMode},</if>
+            <if test="expectItem != null">expect_item = #{expectItem},</if>
+            <if test="price != null">price = #{price},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="tradePlace != null">trade_place = #{tradePlace},</if>
+            <if test="description != null">description = #{description},</if>
+            updated_at = CURRENT_TIMESTAMP
+        </set>
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND is_deleted = 0
+    </update>
+
+    <select id="countOnSaleByOwner" resultType="int">
+        SELECT COUNT(*)
+        FROM t_item
+        WHERE owner_id = #{ownerId}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <update id="markDeleted">
+        UPDATE t_item
+        SET is_deleted = 1,
+            status = 4,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND is_deleted = 0
+    </update>
+
+    <update id="updateStatusByOwner">
+        UPDATE t_item
+        SET status = #{toStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND status = #{fromStatus}
+          AND is_deleted = 0
+    </update>
+
+    <select id="selectByOwnerAndStatus" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status &lt;&gt; 4
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByOwnerAndStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item
+        WHERE owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status &lt;&gt; 4
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectByStatus" resultType="com.csu.loop.po.Item">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE status = #{status}
+          AND is_deleted = 0
+        ORDER BY id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item
+        WHERE status = #{status}
+          AND is_deleted = 0
+    </select>
+</mapper>

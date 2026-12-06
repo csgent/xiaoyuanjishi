@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.UserMapper">
+
+    <sql id="Base_Column_List">
+        id, account, nickname, password, real_name, role, student_no, college,
+        campus, phone, avatar, credit_score, auth_status, club_id, status,
+        created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.User">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_user
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIds" resultType="com.csu.loop.po.User">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_user
+        WHERE id IN
+        <foreach collection="ids" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+    <select id="selectByAccount" resultType="com.csu.loop.po.User">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_user
+        WHERE account = #{account}
+    </select>
+
+    <update id="updatePassword">
+        UPDATE t_user
+        SET password = #{password},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE t_user
+        SET status = #{toStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+    </update>
+
+    <select id="selectPage" resultType="com.csu.loop.po.User">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_user
+        ORDER BY id DESC
+        LIMIT #{query.offset}, #{query.pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM t_user
+    </select>
+
+    <update id="addCreditScore">
+        UPDATE t_user
+        SET credit_score = credit_score + #{delta},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+</mapper>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.AppointmentMapper">
+
+    <sql id="Base_Column_List">
+        id, order_id, slot_start, slot_end, place, verify_code, status, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Appointment">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_appointment
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByVerifyCode" resultType="com.csu.loop.po.Appointment">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_appointment
+        WHERE verify_code = #{verifyCode}
+    </select>
+
+    <select id="selectByOrderId" resultType="com.csu.loop.po.Appointment">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_appointment
+        WHERE order_id = #{orderId}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.po.Appointment"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_appointment (order_id, slot_start, slot_end, place, verify_code, status)
+        VALUES (#{orderId}, #{slotStart}, #{slotEnd}, #{place}, #{verifyCode}, #{status})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE t_appointment
+        SET status = #{toStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+    </update>
+
+    <select id="selectExpired" resultType="com.csu.loop.po.Appointment">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_appointment
+        WHERE status = 0
+          AND slot_end &lt; #{deadline}
+        ORDER BY slot_end ASC, id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectMine" resultType="com.csu.loop.po.Appointment">
+        SELECT a.id, a.order_id, a.slot_start, a.slot_end, a.place,
+               a.verify_code, a.status, a.created_at, a.updated_at
+        FROM t_appointment a
+        INNER JOIN t_order o ON o.id = a.order_id
+        WHERE (o.initiator_id = #{userId} OR o.receiver_id = #{userId})
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        ORDER BY a.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*)
+        FROM t_appointment a
+        INNER JOIN t_order o ON o.id = a.order_id
+        WHERE (o.initiator_id = #{userId} OR o.receiver_id = #{userId})
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+    </select>
+</mapper>
