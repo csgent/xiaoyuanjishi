@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="教材书籍插画">
+    <defs>
+        <linearGradient id="bookBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#EAF7F1"/>
+            <stop offset="1" stop-color="#CBE9DC"/>
+        </linearGradient>
+        <linearGradient id="bookGreen" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#159B77"/>
+            <stop offset="1" stop-color="#0B6E55"/>
+        </linearGradient>
+        <linearGradient id="bookCream" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFF4CF"/>
+            <stop offset="1" stop-color="#F6D98A"/>
+        </linearGradient>
+        <filter id="bookShadow" x="-20%" y="-20%" width="140%" height="160%">
+            <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#0A3F33" flood-opacity="0.16"/>
+        </filter>
+    </defs>
+    <rect width="640" height="420" fill="url(#bookBg)"/>
+    <circle cx="520" cy="72" r="118" fill="#FFFFFF" opacity="0.30"/>
+    <circle cx="92" cy="330" r="86" fill="#FFFFFF" opacity="0.18"/>
+    <ellipse cx="320" cy="344" rx="188" ry="24" fill="#0A3F33" opacity="0.10"/>
+
+    <g filter="url(#bookShadow)">
+        <g transform="rotate(-9 320 250)">
+            <rect x="138" y="268" width="350" height="48" rx="9" fill="#0B5B47"/>
+            <rect x="152" y="257" width="320" height="17" rx="7" fill="#F8FCFA" opacity="0.82"/>
+            <rect x="152" y="257" width="26" height="17" rx="6" fill="#D9F3E9" opacity="0.7"/>
+        </g>
+        <g transform="rotate(4 330 225)">
+            <rect x="174" y="208" width="300" height="58" rx="10" fill="url(#bookGreen)"/>
+            <rect x="190" y="197" width="270" height="19" rx="8" fill="#F8FCFA" opacity="0.9"/>
+            <rect x="190" y="197" width="30" height="19" rx="7" fill="#BFE8D9"/>
+            <path d="M204 226h116" stroke="#8FE0C4" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+            <path d="M204 241h76" stroke="#8FE0C4" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
+            <path d="M420 208v46" stroke="#084C3B" stroke-width="4" opacity="0.35"/>
+        </g>
+        <g transform="rotate(-3 330 180)">
+            <rect x="200" y="144" width="246" height="54" rx="10" fill="url(#bookCream)"/>
+            <rect x="214" y="133" width="218" height="18" rx="7" fill="#FFFDF4"/>
+            <rect x="214" y="133" width="28" height="18" rx="6" fill="#F1C868"/>
+            <path d="M232 163h92" stroke="#B9872F" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+            <path d="M232 177h58" stroke="#B9872F" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+            <path d="M386 144l24 54" stroke="#C94D4D" stroke-width="5" opacity="0.75"/>
+        </g>
+    </g>
+
+    <g fill="#0F8A6A" opacity="0.55">
+        <path d="M116 138l5 14 14 5-14 5-5 14-5-14-14-5 14-5z"/>
+        <path d="M506 292l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/>
+    </g>
+    <path d="M456 128c18-18 46-20 64-4" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.55"/>
+</svg>

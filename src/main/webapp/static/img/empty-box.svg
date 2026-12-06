@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="暂无闲置">
+    <defs>
+        <linearGradient id="emptyBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#EAF7F1"/>
+            <stop offset="1" stop-color="#D8F0E5"/>
+        </linearGradient>
+        <linearGradient id="emptyBox" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#E7C98E"/>
+            <stop offset="1" stop-color="#D1A85D"/>
+        </linearGradient>
+        <filter id="emptyShadow" x="-30%" y="-30%" width="160%" height="180%">
+            <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#0A3F33" flood-opacity="0.14"/>
+        </filter>
+    </defs>
+    <circle cx="160" cy="118" r="88" fill="url(#emptyBg)"/>
+    <circle cx="160" cy="118" r="68" fill="none" stroke="#0F8A6A" stroke-width="1.6"
+            stroke-dasharray="5 7" opacity="0.35"/>
+    <ellipse cx="160" cy="194" rx="66" ry="9" fill="#0A3F33" opacity="0.09"/>
+
+    <g filter="url(#emptyShadow)">
+        <path d="M98 112l18-18h88l18 18-62 22z" fill="#F6D98A"/>
+        <path d="M98 112l62 22v52H98z" fill="url(#emptyBox)"/>
+        <path d="M222 112l-62 22v52h62z" fill="#C99A4B"/>
+        <path d="M160 134v52" stroke="#A97C31" stroke-width="2" opacity="0.55"/>
+        <path d="M98 112l-24-14 54-10 32 24z" fill="#F1C868"/>
+        <path d="M222 112l24-14-54-10-32 24z" fill="#E8B95A"/>
+        <path d="M98 112l62 22v52H98z" fill="#FFFFFF" opacity="0.10"/>
+    </g>
+
+    <g opacity="0.8">
+        <path d="M228 76l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#0F8A6A"/>
+        <path d="M84 82l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#3B82F6"/>
+        <circle cx="244" cy="164" r="4" fill="#F59E0B"/>
+        <circle cx="76" cy="164" r="3" fill="#7C3AED"/>
+    </g>
+    <path d="M112 170c14-8 28-8 42 0" stroke="#0F8A6A" stroke-width="3" stroke-linecap="round"
+          fill="none" opacity="0.22"/>
+</svg>

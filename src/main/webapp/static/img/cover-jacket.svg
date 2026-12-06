@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="外套插画">
+    <defs>
+        <linearGradient id="jacketBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#FFF2F4"/>
+            <stop offset="1" stop-color="#F8DDE2"/>
+        </linearGradient>
+        <linearGradient id="jacketBody" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6D9DC5"/>
+            <stop offset="1" stop-color="#3E6E96"/>
+        </linearGradient>
+        <linearGradient id="jacketLining" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#F6E7C8"/>
+            <stop offset="1" stop-color="#E7C98E"/>
+        </linearGradient>
+        <filter id="jacketShadow" x="-20%" y="-20%" width="140%" height="160%">
+            <feDropShadow dx="0" dy="12" stdDeviation="11" flood-color="#7A3442" flood-opacity="0.14"/>
+        </filter>
+    </defs>
+    <rect width="640" height="420" fill="url(#jacketBg)"/>
+    <circle cx="526" cy="84" r="108" fill="#FFFFFF" opacity="0.30"/>
+    <circle cx="104" cy="324" r="80" fill="#FFFFFF" opacity="0.20"/>
+    <ellipse cx="326" cy="356" rx="176" ry="20" fill="#7A3442" opacity="0.09"/>
+
+    <path d="M326 38v40" stroke="#8A6A3D" stroke-width="7" stroke-linecap="round"/>
+    <path d="M326 78c-52 0-88 24-122 54h244c-34-30-70-54-122-54z" fill="none" stroke="#8A6A3D" stroke-width="7" stroke-linejoin="round"/>
+    <g filter="url(#jacketShadow)">
+        <path d="M252 132l-88 46 32 76 42-18v126h176V236l42 18 32-76-88-46c-14 22-36 34-74 34s-60-12-74-34z" fill="url(#jacketBody)"/>
+        <path d="M286 136c2 28 16 46 40 46s38-18 40-46" fill="url(#jacketLining)"/>
+        <path d="M326 142v210" stroke="#2C567A" stroke-width="3" opacity="0.75"/>
+        <path d="M326 142v210" stroke="#D7E5F2" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.8"/>
+        <path d="M266 210c-8 32-8 64 0 96" stroke="#2C567A" stroke-width="4" fill="none" opacity="0.55"/>
+        <path d="M386 210c8 32 8 64 0 96" stroke="#2C567A" stroke-width="4" fill="none" opacity="0.55"/>
+        <rect x="258" y="286" width="42" height="14" rx="6" fill="#2C567A" opacity="0.65"/>
+        <rect x="352" y="286" width="42" height="14" rx="6" fill="#2C567A" opacity="0.65"/>
+        <circle cx="326" cy="184" r="5" fill="#F6E7C8"/>
+        <circle cx="326" cy="212" r="5" fill="#F6E7C8"/>
+        <circle cx="326" cy="240" r="5" fill="#F6E7C8"/>
+        <path d="M238 180l-36 34M414 180l36 34" stroke="#2C567A" stroke-width="4" opacity="0.55"/>
+    </g>
+
+    <g fill="#7C3AED" opacity="0.45">
+        <path d="M154 130l5 13 13 5-13 5-5 13-5-13-13-5 13-5z"/>
+        <path d="M502 286l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/>
+    </g>
+</svg>
