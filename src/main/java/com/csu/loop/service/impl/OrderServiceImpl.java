@@ -10,6 +10,7 @@ import com.csu.loop.common.ResultCode;
 import com.csu.loop.common.SessionKeys;
 import com.csu.loop.common.OrderMode;
 import com.csu.loop.common.TradeMode;
+import com.csu.loop.common.util.OrderNoGenerator;
 import com.csu.loop.dto.OrderConsignRequest;
 import com.csu.loop.dto.OrderExchangeRequest;
 import com.csu.loop.mapper.AppointmentMapper;
@@ -22,11 +23,11 @@ import com.csu.loop.po.Order;
 import com.csu.loop.service.OrderService;
 import com.csu.loop.vo.OrderVO;
 import jakarta.servlet.http.HttpSession;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -46,15 +47,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderServiceImpl implements OrderService {
 
     private static final int MY_PAGE_SIZE = 12;
-    private static final int ORDER_NO_SEQ_MAX = 999999;
     private static final int ORDER_NO_RETRY = 3;
     private static final int END_REASON_MAX_LENGTH = 255;
     private static final String DEFAULT_CANCEL_REASON = "用户主动取消";
     private static final String DEFAULT_BREACH_REASON = "流转超时或违约关闭";
-    private static final String PREFIX_EXCHANGE = "EX";
-    private static final String PREFIX_CONSIGN = "CS";
-    private static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final String TIMEOUT_CANCEL_REASON = "超时未确认，系统自动取消";
+    private static final List<Integer> TIMEOUT_CANCEL_STATUSES =
+            Collections.singletonList(OrderStatus.PENDING);
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -67,15 +66,18 @@ public class OrderServiceImpl implements OrderService {
     private final ItemMapper itemMapper;
     private final AppointmentMapper appointmentMapper;
     private final AppointmentSlotMapper appointmentSlotMapper;
+    private final OrderNoGenerator orderNoGenerator;
 
     public OrderServiceImpl(OrderMapper orderMapper,
                             ItemMapper itemMapper,
                             AppointmentMapper appointmentMapper,
-                            AppointmentSlotMapper appointmentSlotMapper) {
+                            AppointmentSlotMapper appointmentSlotMapper,
+                            OrderNoGenerator orderNoGenerator) {
         this.orderMapper = orderMapper;
         this.itemMapper = itemMapper;
         this.appointmentMapper = appointmentMapper;
         this.appointmentSlotMapper = appointmentSlotMapper;
+        this.orderNoGenerator = orderNoGenerator;
     }
 
     @Override
@@ -121,7 +123,7 @@ public class OrderServiceImpl implements OrderService {
         order.setMyItemId(myItemId);
         order.setTargetItemId(targetItemId);
         order.setOrderStatus(OrderStatus.PENDING);
-        insertOrder(order, PREFIX_EXCHANGE);
+        insertOrder(order, true);
 
         Order saved = orderMapper.selectById(order.getId());
         return toVO(saved == null ? order : saved, targetItem, myItem, userId);
@@ -157,7 +159,7 @@ public class OrderServiceImpl implements OrderService {
         order.setMyItemId(null);
         order.setTargetItemId(targetItemId);
         order.setOrderStatus(OrderStatus.PENDING);
-        insertOrder(order, PREFIX_CONSIGN);
+        insertOrder(order, false);
 
         Order saved = orderMapper.selectById(order.getId());
         return toVO(saved == null ? order : saved, targetItem, null, userId);
@@ -237,6 +239,32 @@ public class OrderServiceImpl implements OrderService {
             throw statusInvalid("流转单状态已变化，请刷新后重试");
         }
         closeItems(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int cancelExpired(int timeoutMinutes, int limit) {
+        if (timeoutMinutes <= 0 || limit <= 0) {
+            return 0;
+        }
+        List<Order> expired = orderMapper.selectExpired(
+                LocalDateTime.now().minusMinutes(timeoutMinutes), limit);
+        if (expired == null || expired.isEmpty()) {
+            return 0;
+        }
+        int closed = 0;
+        for (Order order : expired) {
+            // 条件关闭：只有仍为待确认的单才会被关掉，重复执行天然幂等。
+            int rows = orderMapper.close(order.getId(), OrderStatus.CANCELLED,
+                    TIMEOUT_CANCEL_STATUSES, TIMEOUT_CANCEL_REASON);
+            if (rows != 1) {
+                continue;
+            }
+            releaseItems(order);
+            cancelPendingAppointment(order.getId());
+            closed++;
+        }
+        return closed;
     }
 
     /**
@@ -335,11 +363,12 @@ public class OrderServiceImpl implements OrderService {
     }
 
     /**
-     * 生成单号并插入流转单，唯一索引冲突时重试。
+     * 生成单号并插入流转单，唯一索引冲突时重试；单号统一由 OrderNoGenerator 生成。
      */
-    private void insertOrder(Order order, String modePrefix) {
+    private void insertOrder(Order order, boolean exchange) {
         for (int attempt = 0; attempt < ORDER_NO_RETRY; attempt++) {
-            order.setOrderNo(nextOrderNo(modePrefix));
+            order.setOrderNo(exchange ? orderNoGenerator.nextExchange()
+                    : orderNoGenerator.nextConsign());
             try {
                 if (orderMapper.insert(order) == 1 && order.getId() != null) {
                     return;
@@ -349,29 +378,6 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         throw new BusinessException(ResultCode.SYSTEM_ERROR, "流转单号生成失败，请重试");
-    }
-
-    /**
-     * 前缀 + yyyyMMdd + 6 位流水；查询最大单号时加锁，避免同前缀并发取到相同流水。
-     */
-    private String nextOrderNo(String modePrefix) {
-        String prefix = modePrefix + LocalDate.now().format(DATE_FORMAT);
-        String latest = orderMapper.selectLatestOrderNo(prefix);
-        int sequence = 1;
-        if (latest != null) {
-            if (latest.length() != prefix.length() + 6) {
-                throw new BusinessException(ResultCode.SYSTEM_ERROR, "流转单号格式异常");
-            }
-            try {
-                sequence = Integer.parseInt(latest.substring(prefix.length())) + 1;
-            } catch (NumberFormatException exception) {
-                throw new BusinessException(ResultCode.SYSTEM_ERROR, "流转单号格式异常");
-            }
-        }
-        if (sequence > ORDER_NO_SEQ_MAX) {
-            throw new BusinessException(ResultCode.SYSTEM_ERROR, "当日流转单号已用尽");
-        }
-        return prefix + String.format("%06d", sequence);
     }
 
     private Item requireVisibleItem(Integer itemId) {

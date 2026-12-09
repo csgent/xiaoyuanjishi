@@ -4,6 +4,7 @@ import com.csu.loop.common.PageQuery;
 import com.csu.loop.po.Order;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -66,6 +67,12 @@ public interface OrderMapper {
      * 查询指定前缀下最大的流转单号并加锁，用于生成当日流水号。
      */
     String selectLatestOrderNo(@Param("prefix") String prefix);
+
+    /**
+     * 查询创建时间早于阈值的待确认流转单，供超时自动取消任务批量关闭。
+     */
+    List<Order> selectExpired(@Param("deadline") LocalDateTime deadline,
+                              @Param("limit") int limit);
 
     /**
      * 条件关闭流转单：仅当当前状态在允许集合内时更新状态、结束原因与结束时间。

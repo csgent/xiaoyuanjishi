@@ -22,7 +22,8 @@ import com.csu.loop.service.NotificationService;
 import com.csu.loop.service.OrderService;
 import com.csu.loop.vo.AppointmentVO;
 import jakarta.servlet.http.HttpSession;
-import java.security.SecureRandom;
+import com.csu.loop.common.util.CreditRuleEngine;
+import com.csu.loop.common.util.VerifyCodeGenerator;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -49,9 +50,6 @@ public class AppointmentServiceImpl implements AppointmentService {
     private static final int VERIFY_GRACE_HOURS = 24;
     private static final int PLACE_MAX_LENGTH = 50;
     private static final int VERIFY_CODE_RETRY = 10;
-    private static final int VERIFY_CODE_MIN = 10000000;
-    private static final int VERIFY_CODE_RANGE = 90000000;
-    private static final int CREDIT_FINISH_VALUE = 5;
     private static final String RULE_FINISH = "FINISH";
     private static final String TEMPLATE_ORDER_DONE = "ORDER_DONE";
     private static final String REASON_CANCEL = "预约已取消";
@@ -64,7 +62,6 @@ public class AppointmentServiceImpl implements AppointmentService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
             DateTimeFormatter.ISO_LOCAL_DATE_TIME
     };
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AppointmentMapper appointmentMapper;
     private final AppointmentSlotMapper appointmentSlotMapper;
@@ -74,6 +71,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final NotificationService notificationService;
     private final AppointmentExpiryService appointmentExpiryService;
     private final AppointmentSlotService appointmentSlotService;
+    private final CreditRuleEngine creditRuleEngine;
 
     public AppointmentServiceImpl(AppointmentMapper appointmentMapper,
                                   AppointmentSlotMapper appointmentSlotMapper,
@@ -82,7 +80,8 @@ public class AppointmentServiceImpl implements AppointmentService {
                                   CreditService creditService,
                                   NotificationService notificationService,
                                   AppointmentSlotService appointmentSlotService,
-                                  AppointmentExpiryService appointmentExpiryService) {
+                                  AppointmentExpiryService appointmentExpiryService,
+                                  CreditRuleEngine creditRuleEngine) {
         this.appointmentMapper = appointmentMapper;
         this.appointmentSlotMapper = appointmentSlotMapper;
         this.orderMapper = orderMapper;
@@ -91,6 +90,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         this.notificationService = notificationService;
         this.appointmentExpiryService = appointmentExpiryService;
         this.appointmentSlotService = appointmentSlotService;
+        this.creditRuleEngine = creditRuleEngine;
     }
 
     @Override
@@ -191,9 +191,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw verifyInvalid("核销码已使用或已失效");
         }
         orderService.complete(order.getId());
-        creditService.change(order.getInitiatorId(), CREDIT_FINISH_VALUE,
+        creditService.change(order.getInitiatorId(), creditRuleEngine.delta(RULE_FINISH),
                 RULE_FINISH, order.getOrderNo(), MESSAGE_FINISH);
-        creditService.change(order.getReceiverId(), CREDIT_FINISH_VALUE,
+        creditService.change(order.getReceiverId(), creditRuleEngine.delta(RULE_FINISH),
                 RULE_FINISH, order.getOrderNo(), MESSAGE_FINISH);
 
         Map<String, String> variables = messageVariables(order.getOrderNo());
@@ -279,7 +279,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private void insertAppointment(Appointment appointment) {
         for (int attempt = 0; attempt < VERIFY_CODE_RETRY; attempt++) {
             appointment.setId(null);
-            appointment.setVerifyCode(nextVerifyCode());
+            appointment.setVerifyCode(VerifyCodeGenerator.next());
             try {
                 if (appointmentMapper.insert(appointment) == 1 && appointment.getId() != null) {
                     return;
@@ -293,19 +293,6 @@ public class AppointmentServiceImpl implements AppointmentService {
                     throw exception;
                 }
                 appointment.setId(null);
-            }
-        }
-        throw new BusinessException(ResultCode.SYSTEM_ERROR, "核销码生成失败，请重试");
-    }
-
-    /**
-     * 8 位数字核销码，首位非 0，避免被调用方按数字解析时丢失前导零。
-     */
-    private String nextVerifyCode() {
-        for (int attempt = 0; attempt < VERIFY_CODE_RETRY; attempt++) {
-            String code = String.valueOf(VERIFY_CODE_MIN + RANDOM.nextInt(VERIFY_CODE_RANGE));
-            if (appointmentMapper.selectByVerifyCode(code) == null) {
-                return code;
             }
         }
         throw new BusinessException(ResultCode.SYSTEM_ERROR, "核销码生成失败，请重试");

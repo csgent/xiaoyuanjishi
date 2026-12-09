@@ -1,6 +1,7 @@
 package com.csu.loop.service.impl;
 
 import com.csu.loop.common.AppointmentStatus;
+import com.csu.loop.common.util.CreditRuleEngine;
 import com.csu.loop.mapper.AppointmentMapper;
 import com.csu.loop.mapper.AppointmentSlotMapper;
 import com.csu.loop.mapper.OrderMapper;
@@ -23,7 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 预约超时实现：预约时段结束后 24 小时仍未核销，则预约失效、流转单违约关闭、
- * 双方扣分并收到违约通知；物品由 OrderService 在同一事务内成对解锁。
+ * 未到场方（发起人）扣分并通知双方；物品由 OrderService 在同一事务内成对解锁。
  *
  * <p>每条预约使用独立的 REQUIRES_NEW 事务：单条数据异常只回滚该条，不会让整批
  * 扫描变成毒丸。预约先做 {@code status = 0} 条件更新，多实例同时扫描时只有一次
@@ -36,7 +37,6 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
 
     private static final int SWEEP_BATCH = 200;
     private static final int VERIFY_GRACE_HOURS = 24;
-    private static final int CREDIT_NO_SHOW_VALUE = -10;
     private static final String RULE_NO_SHOW = "NO_SHOW";
     private static final String TEMPLATE_ORDER_BREACH = "ORDER_BREACH";
     private static final String BREACH_REASON = "预约超时未核销";
@@ -49,6 +49,7 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
     private final CreditService creditService;
     private final NotificationService notificationService;
     private final TransactionTemplate transactionTemplate;
+    private final CreditRuleEngine creditRuleEngine;
 
     public AppointmentExpiryServiceImpl(AppointmentMapper appointmentMapper,
                                         AppointmentSlotMapper appointmentSlotMapper,
@@ -56,7 +57,8 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
                                         OrderService orderService,
                                         CreditService creditService,
                                         NotificationService notificationService,
-                                        PlatformTransactionManager transactionManager) {
+                                        PlatformTransactionManager transactionManager,
+                                        CreditRuleEngine creditRuleEngine) {
         this.appointmentMapper = appointmentMapper;
         this.appointmentSlotMapper = appointmentSlotMapper;
         this.orderMapper = orderMapper;
@@ -66,6 +68,7 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(
                 TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.creditRuleEngine = creditRuleEngine;
     }
 
     @Override
@@ -110,9 +113,7 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
                     + appointment.getId());
             return true;
         }
-        creditService.change(order.getInitiatorId(), CREDIT_NO_SHOW_VALUE,
-                RULE_NO_SHOW, order.getOrderNo(), MESSAGE_NO_SHOW);
-        creditService.change(order.getReceiverId(), CREDIT_NO_SHOW_VALUE,
+        creditService.change(order.getInitiatorId(), creditRuleEngine.delta(RULE_NO_SHOW),
                 RULE_NO_SHOW, order.getOrderNo(), MESSAGE_NO_SHOW);
 
         Map<String, String> variables = new LinkedHashMap<>();

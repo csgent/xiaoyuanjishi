@@ -34,7 +34,7 @@ public class ImageStorageServiceImplTest {
     @Before
     public void setUp() throws IOException {
         tempDir = Files.createTempDirectory("loop-image-test-");
-        service = new ImageStorageServiceImpl(tempDir.resolve("uploads").toString(), "/uploads");
+        service = new ImageStorageServiceImpl(tempDir.resolve("uploads").toString(), "/uploads", 1280, 0.85f);
     }
 
     @After
@@ -88,8 +88,8 @@ public class ImageStorageServiceImplTest {
         assertTrue(Files.exists(stored));
 
         BufferedImage image = ImageIO.read(stored.toFile());
-        assertEquals(1200, image.getWidth());
-        assertEquals(675, image.getHeight());
+        assertEquals(1280, image.getWidth());
+        assertEquals(720, image.getHeight());
     }
 
     @Test

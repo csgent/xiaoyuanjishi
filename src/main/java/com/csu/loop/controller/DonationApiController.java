@@ -78,9 +78,8 @@ public class DonationApiController {
      * API-26 按凭证号查询凭证只读信息，捐赠人学号脱敏。
      */
     @GetMapping("/credential/{credentialNo}")
-    public Result<DonationCredentialVO> credential(@PathVariable String credentialNo,
-                                                   HttpSession session) {
-        return Result.ok(donationService.getCredential(session, credentialNo));
+    public Result<DonationCredentialVO> credential(@PathVariable String credentialNo) {
+        return Result.ok(donationService.getCredential(credentialNo));
     }
 
     /**
@@ -88,9 +87,8 @@ public class DonationApiController {
      */
     @GetMapping("/credential/{credentialNo}/pdf")
     public void downloadCredentialPdf(@PathVariable String credentialNo,
-                                      HttpSession session,
                                       HttpServletResponse response) throws IOException {
-        byte[] pdf = donationService.renderCredentialPdf(session, credentialNo);
+        byte[] pdf = donationService.renderCredentialPdf(credentialNo);
         // 文件名只保留安全字符，防止响应头注入。
         String safeName = credentialNo == null ? "" : credentialNo.trim().replaceAll("[^A-Za-z0-9_-]", "");
         if (safeName.isEmpty()) {

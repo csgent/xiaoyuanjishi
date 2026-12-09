@@ -30,6 +30,7 @@
         <itextpdf.version>5.5.13</itextpdf.version>
         <zxing.version>3.5.3</zxing.version>
         <jedis.version>5.2.0</jedis.version>
+        <jakarta-validation.version>3.0.2</jakarta-validation.version>
         <junit.version>4.13.2</junit.version>
 
         <!-- 现有 Redis/AOP 配置所需版本 -->
@@ -222,6 +223,13 @@
             <scope>test</scope>
         </dependency>
         <!-- JUnit 4 单元测试 -->
+
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+            <version>${jakarta-validation.version}</version>
+        </dependency>
+        <!-- Bean Validation 注解与 ConstraintViolationException 类型 -->
     </dependencies>
 
     <build>

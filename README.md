@@ -120,7 +120,7 @@ http://localhost:8080/loop/api/health
 - `mybatis-config.xml`：MyBatis 全局设置；Mapper XML 后续放到 `src/main/resources/mapper/`。
 - `web.xml`：Servlet 版本 **6.0**，命名空间为 `https://jakarta.ee/xml/ns/jakartaee`。
 
-数据库和 Redis 当前只做配置接入。健康检查不访问数据库/Redis；Redis 连接工厂为 `lazy-init`，因此二者未启动也不影响 `/api/health`。
+数据库和 Redis 均已完成业务接入：健康检查执行 `SELECT 1` 探测数据库（`data.db=up/down`），不依赖 Redis；Redis 连接工厂为 `lazy-init`，Redis 未启动时登录锁定等能力自动降级为进程内实现，不影响 `/api/health`。`OrderTimeoutJob` 每 60 秒扫描一次，把待确认超过 30 分钟的流转单自动取消并成对释放物品（M03 追问②）。
 
 ## 数据库
 
@@ -130,7 +130,7 @@ http://localhost:8080/loop/api/health
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 健康检查，返回 `{"code":0,"message":"ok","traceId":"<traceId>"}` |
+| GET | `/api/health` | 健康检查，返回 `{"code":0,"message":"ok","data":{"db":"up"},"traceId":"<traceId>"}` |
 | POST | `/api/upload/image` | 上传单张图片，表单字段 `file`，返回带上下文的可访问地址；类型不符 `20002`、超 5MB `20003` |
 | POST | `/api/upload/images` | 批量上传，表单字段 `files`，最多 6 张，任一失败整批作废 |
 | POST | `/api/auth/login` | 登录，入参 `{account,password}`，成功后写会话并返回用户信息 |
@@ -164,7 +164,7 @@ http://localhost:8080/loop/api/health
 | GET | `/api/donations/credential/{credentialNo}` | API-26 按凭证号查询凭证只读信息，捐赠人学号脱敏 |
 | GET | `/api/donations/credential/{credentialNo}/pdf` | 下载捐赠凭证 PDF（iText 生成，含验真二维码），直接输出流不落盘 |
 
-`/api/**` 默认要求登录：白名单只有 `/api/auth/login` 与 `/api/health`。未登录返回 `10001`，角色不足返回 `10002`，账号或密码错误返回 `10003`，账号停用返回 `10004`，原密码错误返回 `10005`，连续输错 5 次后锁定 15 分钟并返回 `10006`。
+`/api/**` 默认要求登录：白名单为 `/api/auth/login`、`/api/health` 与公开的凭证验真接口 `/api/donation/credential/**`。未登录返回 `10001`，角色不足返回 `10002`，账号或密码错误返回 `10003`，账号停用返回 `10004`，原密码错误返回 `10005`，连续输错 5 次后锁定 15 分钟并返回 `10006`（Redis 键 `loop:login:fail:{账号}`，Redis 不可用时降级为进程内计数）。
 
 物品状态：`0` 待审核、`1` 在售、`2` 已锁定、`3` 已下架、`4` 已删除。发布不修改 `owner_id`；寄售价格必须大于 0 且最多两位小数；交换模式必须填写 `expectItem`；信用分低于 60 返回 `30003`，在售超过 10 件返回 `30004`。已锁定物品不允许编辑，任何字段修改都返回 `30002`（与手册验收口径一致）。
 

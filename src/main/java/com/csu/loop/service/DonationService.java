@@ -31,10 +31,10 @@ public interface DonationService {
     /**
      * API-26 按凭证号查询只读凭证信息，捐赠人学号脱敏。
      */
-    DonationCredentialVO getCredential(HttpSession session, String credentialNo);
+    DonationCredentialVO getCredential(String credentialNo);
 
     /**
      * 按凭证号渲染捐赠凭证 PDF（含验真二维码），直接返回字节流，不落盘。
      */
-    byte[] renderCredentialPdf(HttpSession session, String credentialNo);
+    byte[] renderCredentialPdf(String credentialNo);
 }

@@ -1,6 +1,7 @@
 package com.csu.loop.service.impl;
 
 import com.csu.loop.service.DonationPdfService;
+import com.csu.loop.common.util.QrCodeUtil;
 import com.csu.loop.vo.DonationCredentialVO;
 import com.itextpdf.text.BaseColor;
 import com.itextpdf.text.Document;
@@ -78,8 +79,7 @@ public class DonationPdfServiceImpl implements DonationPdfService {
             addRow(document, labelFont, "签发时间", vo.getIssuedAt());
 
             // 验真二维码：内容即凭证号，扫码后可在平台凭证查询页核验。
-            BarcodeQRCode qrCode = new BarcodeQRCode(vo.getCredentialNo(), 1, 1, null);
-            Image qrImage = qrCode.getImage();
+            Image qrImage = Image.getInstance(QrCodeUtil.png(vo.getCredentialNo(), 240));
             qrImage.scaleToFit(120f, 120f);
             qrImage.setAlignment(Element.ALIGN_CENTER);
             qrImage.setSpacingBefore(24f);
@@ -97,7 +97,7 @@ public class DonationPdfServiceImpl implements DonationPdfService {
 
             document.close();
             return out.toByteArray();
-        } catch (DocumentException e) {
+        } catch (DocumentException | IOException e) {
             if (document.isOpen()) {
                 document.close();
             }

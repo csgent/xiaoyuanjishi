@@ -8,6 +8,8 @@ import com.csu.loop.common.PageResult;
 import com.csu.loop.common.ResultCode;
 import com.csu.loop.common.Role;
 import com.csu.loop.common.SessionKeys;
+import com.csu.loop.common.util.CredentialNoGenerator;
+import com.csu.loop.common.util.MaskUtil;
 import com.csu.loop.dto.DonationApplyRequest;
 import com.csu.loop.dto.DonationReviewRequest;
 import com.csu.loop.mapper.DonationMapper;
@@ -27,7 +29,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,12 +56,7 @@ import java.util.stream.Collectors;
 @Service
 public class DonationServiceImpl implements DonationService {
 
-    /** 凭证号前缀：CSU + yyyyMM，后接 6 位当月流水。 */
-    private static final String CREDENTIAL_PREFIX = "CSU";
-    private static final int CREDENTIAL_SEQ_LENGTH = 6;
-    private static final int CREDENTIAL_MAX_SEQ = 999999;
-
-    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyyMM");
+    /** 凭证号由 CredentialNoGenerator 统一生成：CSU + yyyyMM + 6 位当月流水。 */
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final DonationMapper donationMapper;
@@ -68,17 +64,20 @@ public class DonationServiceImpl implements DonationService {
     private final UserMapper userMapper;
     private final NotificationService notificationService;
     private final DonationPdfService donationPdfService;
+    private final CredentialNoGenerator credentialNoGenerator;
 
     public DonationServiceImpl(DonationMapper donationMapper,
                                ItemMapper itemMapper,
                                UserMapper userMapper,
                                NotificationService notificationService,
-                               DonationPdfService donationPdfService) {
+                               DonationPdfService donationPdfService,
+                               CredentialNoGenerator credentialNoGenerator) {
         this.donationMapper = donationMapper;
         this.itemMapper = itemMapper;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
         this.donationPdfService = donationPdfService;
+        this.credentialNoGenerator = credentialNoGenerator;
     }
 
     /* ==================== API-23 提交捐赠申请 ==================== */
@@ -185,7 +184,7 @@ public class DonationServiceImpl implements DonationService {
     private void approve(Donation donation, String purpose) {
         String credentialNo = null;
         for (int attempt = 0; attempt < 2; attempt++) {
-            String candidate = nextCredentialNo();
+            String candidate = credentialNoGenerator.next();
             try {
                 int rows = donationMapper.approve(donation.getId(), purpose, candidate);
                 if (rows != 1) {
@@ -263,39 +262,16 @@ public class DonationServiceImpl implements DonationService {
         throw new BusinessException(ResultCode.PARAM_ERROR, "审核结果只能是 1（通过）或 2（驳回）");
     }
 
-    /**
-     * 生成下一个凭证号：CSU + yyyyMM + 6 位流水，按月重置。
-     *
-     * <p>SELECT ... FOR UPDATE 锁住当月最大号所在行，串行化并发取号；
-     * 真正的唯一性仍由数据库唯一索引兜底。</p>
-     */
-    private String nextCredentialNo() {
-        String prefix = CREDENTIAL_PREFIX + YearMonth.now().format(MONTH_FORMAT);
-        String latest = donationMapper.selectLatestCredentialNo(prefix);
-        int seq = 1;
-        if (latest != null && latest.length() == prefix.length() + CREDENTIAL_SEQ_LENGTH) {
-            String tail = latest.substring(prefix.length());
-            if (tail.chars().allMatch(Character::isDigit)) {
-                seq = Integer.parseInt(tail) + 1;
-            }
-        }
-        if (seq > CREDENTIAL_MAX_SEQ) {
-            throw new BusinessException(ResultCode.SYSTEM_ERROR, "当月凭证号已用尽");
-        }
-        return prefix + String.format("%0" + CREDENTIAL_SEQ_LENGTH + "d", seq);
-    }
-
     /* ==================== API-26 凭证查询与 PDF ==================== */
 
     @Override
-    public DonationCredentialVO getCredential(HttpSession session, String credentialNo) {
-        requireUserId(session);
+    public DonationCredentialVO getCredential(String credentialNo) {
+        // 凭证查询为公开接口：任何人凭凭证号可查看脱敏后的验真信息。
         return loadCredential(credentialNo);
     }
 
     @Override
-    public byte[] renderCredentialPdf(HttpSession session, String credentialNo) {
-        requireUserId(session);
+    public byte[] renderCredentialPdf(String credentialNo) {
         DonationCredentialVO vo = loadCredential(credentialNo);
         try {
             return donationPdfService.renderCredential(vo);
@@ -339,28 +315,10 @@ public class DonationServiceImpl implements DonationService {
     }
 
     /**
-     * 学号脱敏：长度>=7 保留前 4 后 2；长度>=3 保留首尾各 1；更短则全掩码。
+     * 学号脱敏：统一走 {@link MaskUtil#account(String)}，保留前 4 后 2。
      */
     static String maskStudentNo(String studentNo) {
-        if (studentNo == null || studentNo.isEmpty()) {
-            return null;
-        }
-        int len = studentNo.length();
-        if (len >= 7) {
-            StringBuilder masked = new StringBuilder(studentNo.substring(0, 4));
-            for (int i = 4; i < len - 2; i++) {
-                masked.append('*');
-            }
-            return masked.append(studentNo.substring(len - 2)).toString();
-        }
-        if (len >= 3) {
-            StringBuilder masked = new StringBuilder(studentNo.substring(0, 1));
-            for (int i = 1; i < len - 1; i++) {
-                masked.append('*');
-            }
-            return masked.append(studentNo.substring(len - 1)).toString();
-        }
-        return "*".repeat(len);
+        return MaskUtil.account(studentNo);
     }
 
     /* ==================== VO 组装 ==================== */

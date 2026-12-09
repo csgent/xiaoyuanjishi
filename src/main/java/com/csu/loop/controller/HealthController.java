@@ -2,6 +2,7 @@ package com.csu.loop.controller;
 
 import com.csu.loop.common.Result;
 import com.csu.loop.service.HealthService;
+import com.csu.loop.vo.HealthVo;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,8 +22,7 @@ public class HealthController {
     }
 
     @GetMapping(value = "/health", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Result<Void> health() {
-        healthService.check();
-        return Result.success();
+    public Result<HealthVo> health() {
+        return Result.success(healthService.check());
     }
 }

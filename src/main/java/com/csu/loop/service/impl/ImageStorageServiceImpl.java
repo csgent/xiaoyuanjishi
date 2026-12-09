@@ -34,8 +34,9 @@ import java.util.UUID;
 /**
  * 基于 JDK ImageIO 的图片存储实现。
  *
- * <p>文件按日期目录落盘，文件名使用 UUID；图片统一转 RGB 后以 JPEG 质量 0.8 输出，
- * 最长边不超过 1200px。JDK 自带 ImageIO 不含 WebP 解码器，遇到 WebP 且运行环境
+ * <p>文件按日期目录落盘，文件名使用 UUID；图片统一转 RGB 后以 JPEG 输出，
+ * 最长边与压缩质量分别由 upload.max-edge、upload.quality 配置（默认 1280px、0.85）。
+ * JDK 自带 ImageIO 不含 WebP 解码器，遇到 WebP 且运行环境
  * 没有额外解码器时保留原文件，避免直接拒绝合法格式。</p>
  */
 @Service
@@ -43,20 +44,30 @@ public class ImageStorageServiceImpl implements ImageStorageService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final int MAX_COUNT = 6;
-    private static final int MAX_EDGE = 1200;
-    private static final float JPEG_QUALITY = 0.8f;
     private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
     private final Path uploadRoot;
     private final String urlPrefix;
+    private final int maxEdge;
+    private final float jpegQuality;
 
     public ImageStorageServiceImpl(@Value("${upload.dir}") String uploadDir,
-                                   @Value("${upload.url-prefix}") String urlPrefix) {
+                                   @Value("${upload.url-prefix}") String urlPrefix,
+                                   @Value("${upload.max-edge}") int maxEdge,
+                                   @Value("${upload.quality}") float jpegQuality) {
         if (uploadDir == null || uploadDir.trim().isEmpty()) {
             throw new IllegalArgumentException("upload.dir 未配置");
         }
+        if (maxEdge <= 0) {
+            throw new IllegalArgumentException("upload.max-edge 必须为正整数");
+        }
+        if (jpegQuality <= 0f || jpegQuality > 1f) {
+            throw new IllegalArgumentException("upload.quality 需在 (0,1] 区间");
+        }
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.urlPrefix = normalizePrefix(urlPrefix);
+        this.maxEdge = maxEdge;
+        this.jpegQuality = jpegQuality;
     }
 
     @Override
@@ -199,7 +210,7 @@ public class ImageStorageServiceImpl implements ImageStorageService {
     private BufferedImage resize(BufferedImage source) {
         int width = source.getWidth();
         int height = source.getHeight();
-        double scale = Math.min(1.0d, (double) MAX_EDGE / Math.max(width, height));
+        double scale = Math.min(1.0d, (double) maxEdge / Math.max(width, height));
         int targetWidth = Math.max(1, (int) Math.round(width * scale));
         int targetHeight = Math.max(1, (int) Math.round(height * scale));
 
@@ -225,7 +236,7 @@ public class ImageStorageServiceImpl implements ImageStorageService {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         JPEGImageWriteParam parameter = new JPEGImageWriteParam(Locale.getDefault());
         parameter.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-        parameter.setCompressionQuality(JPEG_QUALITY);
+        parameter.setCompressionQuality(jpegQuality);
         try (ImageOutputStream output = ImageIO.createImageOutputStream(target.toFile())) {
             writer.setOutput(output);
             writer.write(null, new IIOImage(image, null, null), parameter);

@@ -120,4 +120,14 @@
             AND order_status = #{status}
         </if>
     </select>
+
+    <select id="selectExpired" resultType="com.csu.loop.po.Order">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_order
+        WHERE order_status = 0
+          AND created_at &lt; #{deadline}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
 </mapper>

@@ -7,6 +7,7 @@ import com.csu.loop.security.RequireRole;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.util.List;
 import java.util.Set;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpMethod;
@@ -29,6 +30,12 @@ public class LoginInterceptor implements HandlerInterceptor {
      */
     private static final Set<String> WHITE_LIST = Set.of("/api/auth/login", "/api/health");
 
+    /**
+     * 公开接口前缀：捐赠凭证扫码验真不依赖登录态。
+     */
+    private static final List<String> WHITE_PREFIXES = List.of(
+            "/api/donation/credential/", "/api/donations/credential/");
+
     private final UrlPathHelper pathHelper = new UrlPathHelper();
 
     @Override
@@ -41,7 +48,7 @@ public class LoginInterceptor implements HandlerInterceptor {
         if (path.length() > 1 && path.endsWith("/")) {
             path = path.substring(0, path.length() - 1);
         }
-        if (WHITE_LIST.contains(path)) {
+        if (isWhitelisted(path)) {
             return true;
         }
 
@@ -71,5 +78,20 @@ public class LoginInterceptor implements HandlerInterceptor {
             }
         }
         throw new BusinessException(ResultCode.FORBIDDEN);
+    }
+
+    /**
+     * 精确匹配白名单，或命中公开接口前缀。
+     */
+    private boolean isWhitelisted(String path) {
+        if (WHITE_LIST.contains(path)) {
+            return true;
+        }
+        for (String prefix : WHITE_PREFIXES) {
+            if (path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

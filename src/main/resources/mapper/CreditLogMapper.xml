@@ -17,4 +17,11 @@
           AND rule_code = #{ruleCode}
           AND biz_no = #{bizNo}
     </select>
+
+    <select id="selectRuleDict" resultType="com.csu.loop.po.CreditLog">
+        SELECT rule_code, change_value
+        FROM t_credit_log
+        WHERE user_id = 0
+          AND biz_no = #{bizNo}
+    </select>
 </mapper>

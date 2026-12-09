@@ -56,6 +56,14 @@ public interface OrderService {
     void complete(Integer orderId);
 
     /**
+     * 超时未确认自动取消：关闭创建时间早于阈值的待确认流转单，并成对解锁物品。
+     *
+     * <p>供定时任务批量调用；单批最多处理 {@code limit} 条，返回实际关闭数量。
+     * 复用与人工取消相同的 close + releaseItems 路径，不另写解锁逻辑。</p>
+     */
+    int cancelExpired(int timeoutMinutes, int limit);
+
+    /**
      * API-14 我的流转单：查询本人作为发起方或接收方的流转单。
      */
     PageResult<OrderVO> listMine(HttpSession session, Integer status, PageQuery query);
