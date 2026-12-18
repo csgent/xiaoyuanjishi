@@ -31,6 +31,7 @@
         <zxing.version>3.5.3</zxing.version>
         <jedis.version>5.2.0</jedis.version>
         <jakarta-validation.version>3.0.2</jakarta-validation.version>
+        <hibernate-validator.version>8.0.1.Final</hibernate-validator.version>
         <junit.version>4.13.2</junit.version>
 
         <!-- 现有 Redis/AOP 配置所需版本 -->
@@ -230,6 +231,13 @@
             <version>${jakarta-validation.version}</version>
         </dependency>
         <!-- Bean Validation 注解与 ConstraintViolationException 类型 -->
+
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>${hibernate-validator.version}</version>
+        </dependency>
+        <!-- Bean Validation 实现，供 Spring MVC 的 @Valid 在运行时执行 DTO 校验 -->
     </dependencies>
 
     <build>

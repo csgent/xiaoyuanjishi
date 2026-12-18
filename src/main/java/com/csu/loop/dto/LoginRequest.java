@@ -1,11 +1,16 @@
 package com.csu.loop.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * 登录请求。
  */
 public class LoginRequest {
 
+    @NotBlank(message = "账号不能为空")
     private String account;
+
+    @NotBlank(message = "密码不能为空")
     private String password;
 
     public String getAccount() {

@@ -11,6 +11,7 @@ import com.csu.loop.dto.OrderExchangeRequest;
 import com.csu.loop.service.OrderService;
 import com.csu.loop.vo.OrderVO;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,7 +37,7 @@ public class OrderApiController {
      * API-10 发起交换。
      */
     @PostMapping("/exchange")
-    public Result<OrderVO> exchange(@RequestBody(required = false) OrderExchangeRequest body,
+    public Result<OrderVO> exchange(@Valid @RequestBody(required = false) OrderExchangeRequest body,
                                     HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -48,7 +49,7 @@ public class OrderApiController {
      * API-11 发起寄售。
      */
     @PostMapping("/consign")
-    public Result<OrderVO> consign(@RequestBody(required = false) OrderConsignRequest body,
+    public Result<OrderVO> consign(@Valid @RequestBody(required = false) OrderConsignRequest body,
                                    HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -70,7 +71,7 @@ public class OrderApiController {
      */
     @PostMapping("/{id}/cancel")
     public Result<Void> cancel(@PathVariable Integer id,
-                               @RequestBody(required = false) OrderCancelRequest body,
+                               @Valid @RequestBody(required = false) OrderCancelRequest body,
                                @RequestParam(required = false) String reason,
                                HttpSession session) {
         String value = body != null && body.getReason() != null ? body.getReason() : reason;

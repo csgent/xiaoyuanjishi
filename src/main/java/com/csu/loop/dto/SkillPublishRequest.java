@@ -1,6 +1,7 @@
 package com.csu.loop.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.AssertTrue;
 
 /**
  * API-15 发布技能请求体。
@@ -40,5 +41,11 @@ public class SkillPublishRequest {
 
     public void setChannels(String channels) {
         this.channels = channels;
+    }
+
+    @AssertTrue(message = "可提供技能与期望技能不能同时为空")
+    public boolean isTagGroupPresent() {
+        return (offerTags != null && !offerTags.trim().isEmpty())
+                || (needTags != null && !needTags.trim().isEmpty());
     }
 }

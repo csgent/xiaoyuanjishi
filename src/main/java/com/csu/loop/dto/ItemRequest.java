@@ -1,6 +1,8 @@
 package com.csu.loop.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,22 +15,36 @@ import java.util.List;
  */
 public class ItemRequest {
 
+    @Size(min = 4, max = 60, message = "标题需为 4-60 个字")
     private String title;
+
     @JsonAlias("category_id")
+    @Positive(message = "分类不存在")
     private Integer categoryId;
     @JsonAlias({"condition", "condition_level"})
     private String conditionLevel;
     @JsonAlias({"mode", "trade_mode"})
     private String tradeMode;
+
     @JsonAlias({"expect_item", "expect"})
+    @Size(max = 100, message = "期望物品不能超过 100 个字")
     private String expectItem;
+
     private BigDecimal price;
+
+    @Size(max = 30, message = "校区不能超过 30 个字")
     private String campus;
+
     @JsonAlias("trade_place")
+    @Size(max = 50, message = "面交地点不能超过 50 个字")
     private String tradePlace;
+
     @JsonAlias("desc")
+    @Size(max = 1000, message = "描述不能超过 1000 个字")
     private String description;
+
     @JsonAlias({"imageUrls", "imageList"})
+    @Size(max = 6, message = "最多上传6张图片")
     private List<String> images;
 
     public String getTitle() {

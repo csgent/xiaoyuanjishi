@@ -14,6 +14,7 @@ import com.csu.loop.vo.DonationCredentialVO;
 import com.csu.loop.vo.DonationVO;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,7 +46,7 @@ public class DonationApiController {
      * API-23 提交捐赠申请：物品须属于本人且在售，申请后物品锁定。
      */
     @PostMapping
-    public Result<DonationVO> apply(@RequestBody(required = false) DonationApplyRequest body,
+    public Result<DonationVO> apply(@Valid @RequestBody(required = false) DonationApplyRequest body,
                                     HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -69,7 +70,7 @@ public class DonationApiController {
     @PostMapping("/{id}/review")
     @RequireRole(Role.CLUB)
     public Result<DonationVO> review(@PathVariable Integer id,
-                                     @RequestBody(required = false) DonationReviewRequest body,
+                                     @Valid @RequestBody(required = false) DonationReviewRequest body,
                                      HttpSession session) {
         return Result.ok(donationService.review(session, id, body));
     }

@@ -21,6 +21,7 @@
 | Redis | 5.0（Spring Data Redis 3.4.10 + Lettuce 6.4.2；Jedis 5.2.0） |
 | Excel / PDF | Apache POI 5.2.5 / iText 5.5.13 |
 | JSP 标签库 | JSTL 3.0.1 |
+| 请求校验 | Jakarta Bean Validation 3.0.2 + Hibernate Validator 8.0.1.Final |
 | 测试 | JUnit 4.13.2 |
 | Servlet | 6.0（`web.xml`） |
 | Web 容器 | Tomcat 10.1.61 |
@@ -67,6 +68,14 @@ mvn clean package
 ```text
 target/loop.war
 ```
+
+本次安全对齐后的单元测试：
+
+```bash
+mvn -B test
+```
+
+共 21 个测试，覆盖公共工具、DTO 校验和图片存储，全部通过。
 
 ## 部署与启动
 
@@ -119,12 +128,17 @@ http://localhost:8080/loop/api/health
 - `springmvc.xml`：只扫描 `controller` 包，注册注解驱动、Jackson JSON 转换器与 `/api/**` 登录拦截器。
 - `mybatis-config.xml`：MyBatis 全局设置；Mapper XML 后续放到 `src/main/resources/mapper/`。
 - `web.xml`：Servlet 版本 **6.0**，命名空间为 `https://jakarta.ee/xml/ns/jakartaee`。
+- `upload.properties`：上传目录默认为 `${user.home}/campus-loop/uploads`，图片长边压缩到 1200 像素，JPEG 质量 0.8。
+
+写接口的请求体通过 `@Valid` 触发 Jakarta Bean Validation，长度、必填和状态取值不符合约定时统一返回 `20001`。Service 层仍保留业务状态、权限和并发校验，DTO 校验只承担参数入口的约束检查。
 
 数据库和 Redis 均已完成业务接入：健康检查执行 `SELECT 1` 探测数据库（`data.db=up/down`），不依赖 Redis；Redis 连接工厂为 `lazy-init`，Redis 未启动时登录锁定等能力自动降级为进程内实现，不影响 `/api/health`。`OrderTimeoutJob` 每 60 秒扫描一次，把待确认超过 30 分钟的流转单自动取消并成对释放物品（M03 追问②）。
 
 ## 数据库
 
 `sql/schema.sql` 共建 16 张表：手册要求的 15 张业务表，加 `t_appointment_slot`。后者只保存 `(slot_start, place, booked)`，用于 M05「同一时段同一地点 10 个名额」的条件更新占位，避免并发超发；这是对「15 张表」字面口径的已知偏离。初始化数据见 `sql/data.sql`，两个脚本均可重复执行。
+
+本次安全对齐保留上述 16 张表、4 个账号和现有扩展错误码与依赖。手册严格最小集要求的 15 张表、3 个账号以及移除 Redis/AOP/iText/ZXing 等改动未执行，因为它们会破坏已经完成的 M05 名额控制、双社团审核和凭证/登录锁定等能力。
 
 ## 接口
 

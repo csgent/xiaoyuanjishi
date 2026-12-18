@@ -8,6 +8,7 @@ import com.csu.loop.dto.ItemAuditRequest;
 import com.csu.loop.security.RequireRole;
 import com.csu.loop.service.ItemService;
 import com.csu.loop.vo.MyItemVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,7 +43,7 @@ public class AdminItemController {
      */
     @PostMapping("/{itemId}/audit")
     public Result<Void> audit(@PathVariable Integer itemId,
-                              @RequestBody(required = false) ItemAuditRequest request) {
+                              @Valid @RequestBody(required = false) ItemAuditRequest request) {
         itemService.audit(itemId, request == null ? null : request.getApproved());
         return Result.ok();
     }

@@ -16,13 +16,17 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Properties;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -34,7 +38,7 @@ public class ImageStorageServiceImplTest {
     @Before
     public void setUp() throws IOException {
         tempDir = Files.createTempDirectory("loop-image-test-");
-        service = new ImageStorageServiceImpl(tempDir.resolve("uploads").toString(), "/uploads", 1280, 0.85f);
+        service = new ImageStorageServiceImpl(tempDir.resolve("uploads").toString(), "/uploads", 1200, 0.8f);
     }
 
     @After
@@ -88,8 +92,22 @@ public class ImageStorageServiceImplTest {
         assertTrue(Files.exists(stored));
 
         BufferedImage image = ImageIO.read(stored.toFile());
-        assertEquals(1280, image.getWidth());
-        assertEquals(720, image.getHeight());
+        assertEquals(1200, image.getWidth());
+        assertEquals(675, image.getHeight());
+    }
+
+    @Test
+    public void productionConfigMatchesManual() throws IOException {
+        Properties properties = new Properties();
+        InputStream input = getClass().getClassLoader().getResourceAsStream("upload.properties");
+        assertNotNull(input);
+        try (InputStream stream = input) {
+            properties.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        }
+
+        assertEquals("1200", properties.getProperty("upload.max-edge"));
+        assertEquals("0.8", properties.getProperty("upload.quality"));
+        assertEquals("${user.home}/campus-loop/uploads", properties.getProperty("upload.dir"));
     }
 
     @Test

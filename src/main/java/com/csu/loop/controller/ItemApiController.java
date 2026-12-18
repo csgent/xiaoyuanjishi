@@ -13,6 +13,7 @@ import com.csu.loop.vo.ItemCardVO;
 import com.csu.loop.vo.ItemDetailVO;
 import com.csu.loop.vo.MyItemVO;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -65,7 +66,7 @@ public class ItemApiController {
      * API-05 发布物品，返回新物品主键，初始状态为待审核。
      */
     @PostMapping
-    public Result<Integer> publish(@RequestBody(required = false) ItemRequest body,
+    public Result<Integer> publish(@Valid @RequestBody(required = false) ItemRequest body,
                                    HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -96,7 +97,7 @@ public class ItemApiController {
      */
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Integer id,
-                               @RequestBody(required = false) ItemRequest body,
+                               @Valid @RequestBody(required = false) ItemRequest body,
                                HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -110,7 +111,7 @@ public class ItemApiController {
      */
     @PutMapping({"/{id}/status", "/{id}/shelf"})
     public Result<Void> changeStatus(@PathVariable Integer id,
-                                     @RequestBody(required = false) ItemStatusRequest body,
+                                     @Valid @RequestBody(required = false) ItemStatusRequest body,
                                      @RequestParam(required = false) Integer status,
                                      HttpSession session) {
         Integer targetStatus = body != null && body.getStatus() != null

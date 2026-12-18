@@ -9,6 +9,7 @@ import com.csu.loop.service.AuthService;
 import com.csu.loop.vo.LoginUserVo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,7 +37,7 @@ public class AuthController {
      * API-01 登录。
      */
     @PostMapping("/login")
-    public Result<LoginUserVo> login(@RequestBody(required = false) LoginRequest body,
+    public Result<LoginUserVo> login(@Valid @RequestBody(required = false) LoginRequest body,
                                      HttpServletRequest request) {
         if (body == null || !StringUtils.hasText(body.getAccount())
                 || !StringUtils.hasText(body.getPassword())) {
@@ -66,7 +67,7 @@ public class AuthController {
      * API-04 修改密码。
      */
     @PutMapping("/password")
-    public Result<Void> changePassword(@RequestBody(required = false) ChangePasswordRequest body,
+    public Result<Void> changePassword(@Valid @RequestBody(required = false) ChangePasswordRequest body,
                                        HttpSession session) {
         if (body == null || !StringUtils.hasText(body.getOldPassword())
                 || !StringUtils.hasText(body.getNewPassword())) {

@@ -10,6 +10,7 @@ import com.csu.loop.dto.AppointmentVerifyRequest;
 import com.csu.loop.service.AppointmentService;
 import com.csu.loop.vo.AppointmentVO;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,7 +36,7 @@ public class AppointmentApiController {
      * API-19 创建面交预约。
      */
     @PostMapping
-    public Result<AppointmentVO> create(@RequestBody(required = false) AppointmentCreateRequest body,
+    public Result<AppointmentVO> create(@Valid @RequestBody(required = false) AppointmentCreateRequest body,
                                         HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -47,7 +48,7 @@ public class AppointmentApiController {
      * API-20 核销预约，核销码一次性使用。
      */
     @PostMapping("/verify")
-    public Result<AppointmentVO> verify(@RequestBody(required = false) AppointmentVerifyRequest body,
+    public Result<AppointmentVO> verify(@Valid @RequestBody(required = false) AppointmentVerifyRequest body,
                                         HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");

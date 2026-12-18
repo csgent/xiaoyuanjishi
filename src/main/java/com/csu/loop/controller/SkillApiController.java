@@ -10,6 +10,7 @@ import com.csu.loop.service.SkillService;
 import com.csu.loop.vo.SkillCardVO;
 import com.csu.loop.vo.SkillDetailVO;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,7 +39,7 @@ public class SkillApiController {
      * API-15 发布技能，返回新技能主键。
      */
     @PostMapping
-    public Result<Integer> publish(@RequestBody(required = false) SkillPublishRequest body,
+    public Result<Integer> publish(@Valid @RequestBody(required = false) SkillPublishRequest body,
                                    HttpSession session) {
         if (body == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求体不能为空");
@@ -71,7 +72,7 @@ public class SkillApiController {
      */
     @PostMapping("/{id}/invite")
     public Result<Void> invite(@PathVariable("id") Integer id,
-                               @RequestBody(required = false) SkillInviteRequest body,
+                               @Valid @RequestBody(required = false) SkillInviteRequest body,
                                HttpSession session) {
         skillService.invite(session, id, body);
         return Result.ok();

@@ -1,11 +1,16 @@
 package com.csu.loop.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * 修改密码请求。
  */
 public class ChangePasswordRequest {
 
+    @NotBlank(message = "原密码不能为空")
     private String oldPassword;
+
+    @NotBlank(message = "新密码不能为空")
     private String newPassword;
 
     public String getOldPassword() {

@@ -1,6 +1,7 @@
 package com.csu.loop.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * API-20 核销预约请求体。
@@ -11,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 public class AppointmentVerifyRequest {
 
     @JsonAlias({"verify_code", "code"})
+    @NotBlank(message = "核销码不能为空")
     private String verifyCode;
 
     @JsonAlias({"order_no"})
