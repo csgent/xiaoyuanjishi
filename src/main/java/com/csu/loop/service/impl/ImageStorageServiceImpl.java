@@ -35,7 +35,7 @@ import java.util.UUID;
  * 基于 JDK ImageIO 的图片存储实现。
  *
  * <p>文件按日期目录落盘，文件名使用 UUID；图片统一转 RGB 后以 JPEG 输出，
- * 最长边与压缩质量分别由 upload.max-edge、upload.quality 配置（默认 1280px、0.85）。
+ * 最长边与压缩质量分别由 upload.max-edge、upload.quality 配置（当前配置为 1200px、0.8）。
  * JDK 自带 ImageIO 不含 WebP 解码器，遇到 WebP 且运行环境
  * 没有额外解码器时保留原文件，避免直接拒绝合法格式。</p>
  */
