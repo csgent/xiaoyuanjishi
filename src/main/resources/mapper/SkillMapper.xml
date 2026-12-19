@@ -57,6 +57,21 @@
         ORDER BY id
     </select>
 
+    <select id="selectByUserId" resultType="com.csu.loop.po.Skill">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_skill
+        WHERE user_id = #{userId}
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*)
+        FROM t_skill
+        WHERE user_id = #{userId}
+    </select>
+
     <select id="selectHallPage" resultType="com.csu.loop.po.Skill">
         SELECT
         <include refid="Base_Column_List"/>

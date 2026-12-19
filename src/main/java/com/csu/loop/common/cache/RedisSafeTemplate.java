@@ -67,6 +67,24 @@ public class RedisSafeTemplate {
     }
 
     /**
+     * 仅在键不存在时写入初值并设置 TTL。
+     *
+     * <p>true 表示本次写入成功，false 表示键已存在（可以继续原子扣减），
+     * null 表示 Redis 不可用，由调用方走数据库降级路径。</p>
+     */
+    public Boolean setIfAbsent(String key, String value, Duration ttl) {
+        requireTtl(ttl);
+        try {
+            Boolean valueSet = redisTemplate.opsForValue().setIfAbsent(key, value, ttl);
+            markHealthy();
+            return valueSet;
+        } catch (RuntimeException exception) {
+            markDegraded("setIfAbsent", key, exception);
+            return null;
+        }
+    }
+
+    /**
      * 原子自增；首次自增时设置 TTL。失败返回 null。
      */
     public Long incr(String key, Duration ttl) {
@@ -115,6 +133,36 @@ public class RedisSafeTemplate {
         } catch (RuntimeException exception) {
             markDegraded("zadd", key, exception);
             return false;
+        }
+    }
+
+    /**
+     * 有序集合成员原子增量并刷新 TTL，失败返回 null。
+     */
+    public Double zincrby(String key, String member, double delta, Duration ttl) {
+        requireTtl(ttl);
+        try {
+            Double score = redisTemplate.opsForZSet().incrementScore(key, member, delta);
+            redisTemplate.expire(key, ttl);
+            markHealthy();
+            return score;
+        } catch (RuntimeException exception) {
+            markDegraded("zincrby", key, exception);
+            return null;
+        }
+    }
+
+    /**
+     * 读取有序集合成员分值，成员不存在或 Redis 异常时返回 null。
+     */
+    public Double zscore(String key, String member) {
+        try {
+            Double score = redisTemplate.opsForZSet().score(key, member);
+            markHealthy();
+            return score;
+        } catch (RuntimeException exception) {
+            markDegraded("zscore", key, exception);
+            return null;
         }
     }
 

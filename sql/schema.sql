@@ -4,8 +4,11 @@
 -- 数据库版本：MySQL 5.7.17
 -- 字符集：utf8mb4 / utf8mb4_general_ci
 -- 说明：
---   1. 共 16 张表：手册要求的 15 张业务表 + t_appointment_slot（预约名额原子占位表）；
---      后者用于 M05「同一时段同一地点上限 10 单」的并发控制，避免先查后插超发；
+--   1. 共 19 张表：手册要求的 15 张业务表 + t_appointment_slot（预约名额原子占位表）
+--      + t_stat_daily（M11 看板日汇总表，每日 01:00 聚合 T-1，看板只读该表）
+--      + t_donation_audit（M11 捐赠审核不可变时间事件表，看板捐赠量按本表统计）
+--      + t_activity_join（活动报名记录表，(activity_id,user_id) 唯一）；
+--      t_appointment_slot 用于 M05「同一时段同一地点上限 10 单」的并发控制，避免先查后插超发；
 --   2. 全部使用 InnoDB，不建物理外键，关系由应用层维护；
 --   3. 主键统一 int 自增，t_credit_log、t_oper_log 使用 bigint；
 --   4. 金额字段统一为 10 位整数、2 位小数的 decimal；
@@ -112,6 +115,8 @@ CREATE TABLE IF NOT EXISTS `t_item` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_status_category_created` (`status`, `category_id`, `created_at`),
+  KEY `idx_status_deleted_created` (`status`, `is_deleted`, `created_at`, `id`),
+  KEY `idx_status_deleted_price` (`status`, `is_deleted`, `price`),
   KEY `idx_owner_status` (`owner_id`, `status`),
   KEY `idx_campus_status` (`campus`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='闲置物品表';
@@ -270,7 +275,8 @@ CREATE TABLE IF NOT EXISTS `t_message` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '生成时间',
   PRIMARY KEY (`id`),
   KEY `idx_user_read` (`user_id`, `is_read`),
-  KEY `idx_template_code` (`template_code`)
+  KEY `idx_template_code` (`template_code`),
+  UNIQUE KEY `uk_message_user_template_biz` (`user_id`, `template_code`, `biz_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='站内消息表';
 
 -- ------------------------------------------------------------
@@ -330,5 +336,50 @@ CREATE TABLE IF NOT EXISTS `t_oper_log` (
   KEY `idx_oper_user_created` (`user_id`, `created_at`),
   KEY `idx_oper_type_created` (`oper_type`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='操作日志表';
+
+-- ------------------------------------------------------------
+-- 16. 看板日汇总表（M11 新增）
+-- 每日 01:00 由 AggregateJob 聚合 T-1 写入；以 stat_date 为主键覆盖写，
+-- 重复执行不会追加行。看板接口只读本表，不实时聚合业务明细表。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_stat_daily` (
+  `stat_date` date NOT NULL COMMENT '统计日期（自然日）',
+  `publish_count` int NOT NULL DEFAULT 0 COMMENT '发布量：当日新建物品数（t_item.created_at）',
+  `deal_count` int NOT NULL DEFAULT 0 COMMENT '成交量：当日完成流转单数（order_status=3，finish_time）',
+  `donation_count` int NOT NULL DEFAULT 0 COMMENT '捐赠量：当日审核通过数（t_donation_audit.audit_result=1，audit_time）',
+  `breach_count` int NOT NULL DEFAULT 0 COMMENT '违约量：当日违约流转单数（order_status=5，finish_time）',
+  `active_user_count` int NOT NULL DEFAULT 0 COMMENT '活跃用户数：当日有业务行为的去重用户数',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '首次聚合写入时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最近一次聚合覆盖时间',
+  PRIMARY KEY (`stat_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='看板日汇总表';
+
+-- ------------------------------------------------------------
+-- 17. 捐赠审核事件表（M11 口径修复，新增表）
+-- 每次审核在捐赠审核同一事务内写入；audit_time 为不可变审核时间，
+-- 主键 donation_id 保证一笔申请只有一条审核事件。看板捐赠量按本表统计。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_donation_audit` (
+  `donation_id` int NOT NULL COMMENT '捐赠申请id（t_donation.id）',
+  `audit_result` tinyint NOT NULL COMMENT '审核结果：1通过 2驳回',
+  `audit_time` datetime NOT NULL COMMENT '审核生效时间（不可变）',
+  PRIMARY KEY (`donation_id`),
+  KEY `idx_audit_result_time` (`audit_result`, `audit_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='捐赠审核事件表';
+
+-- ------------------------------------------------------------
+-- 18. 活动报名记录表（活动 API-50 新增）
+-- 同一活动同一用户仅一条记录，Redis 预占失败时由唯一键兜底拦截重复报名。
+-- 不改 t_activity 既有字段；数据库名额扣减与报名写入必须同一事务。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_activity_join` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `activity_id` int NOT NULL COMMENT '活动id（t_activity.id）',
+  `user_id` int NOT NULL COMMENT '报名用户id（t_user.id）',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_activity_user` (`activity_id`, `user_id`),
+  KEY `idx_activity_join_user` (`user_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动报名记录表';
 
 SET FOREIGN_KEY_CHECKS = 1;

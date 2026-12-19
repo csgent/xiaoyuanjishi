@@ -49,6 +49,18 @@
           AND status = #{fromStatus}
     </update>
 
+    <update id="updateProfile">
+        UPDATE t_user
+        <set>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            updated_at = CURRENT_TIMESTAMP
+        </set>
+        WHERE id = #{id}
+    </update>
+
     <select id="selectPage" resultType="com.csu.loop.po.User">
         SELECT
         <include refid="Base_Column_List"/>
@@ -68,4 +80,12 @@
             updated_at = CURRENT_TIMESTAMP
         WHERE id = #{id}
     </update>
+
+    <select id="lockUserPair" resultType="int">
+        SELECT id
+        FROM t_user
+        WHERE id IN (#{firstUserId}, #{secondUserId})
+        ORDER BY id
+        FOR UPDATE
+    </select>
 </mapper>

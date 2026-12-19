@@ -30,20 +30,32 @@
                                 expression="org.springframework.web.bind.annotation.ControllerAdvice"/>
     </context:component-scan>
 
-    <!-- 开启 @AspectJ 注解切面支持，骨架阶段没有切面实现 -->
+    <!-- 开启 @AspectJ 注解切面支持（控制器除外，统一使用 CGLIB 代理） -->
     <aop:aspectj-autoproxy proxy-target-class="true"/>
 
     <context:property-placeholder location="classpath:jdbc.properties,classpath:upload.properties"
                                   file-encoding="UTF-8"
                                   ignore-unresolvable="true"/>
 
-    <!-- 使用 DriverManagerDataSource，启动阶段不建立数据库连接，健康检查不强依赖 MySQL -->
+    <!-- 有界连接池：并发报名超过 MySQL max_connections 时排队复用连接，避免连接耗尽。
+         延迟初始化且 initialSize=0，启动阶段不建立数据库连接，健康检查不强依赖 MySQL。 -->
     <bean id="dataSource"
-          class="org.springframework.jdbc.datasource.DriverManagerDataSource">
+          class="com.alibaba.druid.pool.DruidDataSource"
+          init-method="init" destroy-method="close" lazy-init="true">
         <property name="driverClassName" value="${jdbc.driver}"/>
         <property name="url" value="${jdbc.url}"/>
         <property name="username" value="${jdbc.username}"/>
         <property name="password" value="${jdbc.password}"/>
+        <property name="initialSize" value="0"/>
+        <property name="minIdle" value="0"/>
+        <property name="maxActive" value="20"/>
+        <property name="maxWait" value="15000"/>
+        <property name="validationQuery" value="SELECT 1"/>
+        <property name="testWhileIdle" value="true"/>
+        <property name="testOnBorrow" value="false"/>
+        <property name="testOnReturn" value="false"/>
+        <property name="timeBetweenEvictionRunsMillis" value="60000"/>
+        <property name="minEvictableIdleTimeMillis" value="300000"/>
     </bean>
 
     <bean id="sqlSessionFactory"
@@ -64,7 +76,8 @@
         <property name="dataSource" ref="dataSource"/>
     </bean>
 
-    <tx:annotation-driven transaction-manager="transactionManager"/>
+    <!-- 与切面代理保持一致，确保实现类方法上的 @OperLog 和事务注解都可被识别 -->
+    <tx:annotation-driven transaction-manager="transactionManager" proxy-target-class="true"/>
 
     <!-- Redis 5.0 兼容配置。lazy-init 保证 Redis 未启动时也能先启动健康检查。 -->
     <bean id="redisConnectionFactory"

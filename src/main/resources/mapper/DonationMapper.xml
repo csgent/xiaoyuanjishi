@@ -42,6 +42,20 @@
         WHERE club_id = #{clubId} AND status = #{status}
     </select>
 
+    <select id="selectByDonorId" resultType="com.csu.loop.po.Donation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_donation
+        WHERE donor_id = #{donorId}
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByDonorId" resultType="long">
+        SELECT COUNT(*)
+        FROM t_donation
+        WHERE donor_id = #{donorId}
+    </select>
+
     <update id="approve">
         UPDATE t_donation
         SET status = 1,

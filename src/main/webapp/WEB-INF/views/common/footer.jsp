@@ -28,23 +28,23 @@
             <div class="footer-col">
                 <h2>逛一逛</h2>
                 <a href="${ctx}/items" data-nav="market">闲置集市</a>
-                <a href="${ctx}/help" data-nav="help">求助互助</a>
-                <a href="${ctx}/charity" data-nav="charity">公益活动</a>
-                <a href="${ctx}/activity" data-nav="activity">校园活动</a>
+                <a href="${ctx}/items/new" data-nav="publish">发布闲置</a>
+                <a href="${ctx}/my-items" data-nav="my-items">我的闲置</a>
+                <a href="${ctx}/orders" data-nav="orders">我的流转单</a>
+                <a href="${ctx}/appointments" data-nav="appointments">面交预约</a>
             </div>
             <div class="footer-col">
                 <h2>关于平台</h2>
-                <a href="${ctx}/about" data-nav="about">平台介绍</a>
-                <a href="${ctx}/rules" data-nav="rules">流转规则</a>
-                <a href="${ctx}/credit" data-nav="credit">信用体系</a>
-                <a href="${ctx}/feedback" data-nav="feedback">意见反馈</a>
+                <a href="${ctx}/profile" data-nav="profile">个人主页</a>
+                <a href="${ctx}/credit" data-nav="credit">信用与积分</a>
+                <a href="${ctx}/messages" data-nav="messages">消息通知</a>
+                <a href="${ctx}/login" data-nav="login">登录</a>
             </div>
             <div class="footer-col">
                 <h2>联系与帮助</h2>
-                <a href="${ctx}/help-center" data-nav="help-center">帮助中心</a>
-                <a href="${ctx}/safety" data-nav="safety">安全指南</a>
                 <a href="mailto:hello@campusloop.cn">hello@campusloop.cn</a>
                 <span class="footer-note">工作日 9:00–18:00</span>
+                <span class="footer-note">面交请选择校内公共场所</span>
             </div>
         </div>
         <div class="footer-bottom">

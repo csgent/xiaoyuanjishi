@@ -88,6 +88,7 @@
         WHERE id = #{id}
           AND owner_id = #{ownerId}
           AND is_deleted = 0
+          AND status IN (0, 1, 3)
     </update>
 
     <select id="countOnSaleByOwner" resultType="int">
@@ -106,6 +107,7 @@
         WHERE id = #{id}
           AND owner_id = #{ownerId}
           AND is_deleted = 0
+          AND status IN (0, 1, 3)
     </update>
 
     <update id="updateStatusByOwner">
@@ -149,7 +151,7 @@
         FROM t_item
         WHERE status = #{status}
           AND is_deleted = 0
-        ORDER BY id ASC
+        ORDER BY created_at ASC, id ASC
         LIMIT #{offset}, #{pageSize}
     </select>
 
@@ -158,5 +160,220 @@
         FROM t_item
         WHERE status = #{status}
           AND is_deleted = 0
+    </select>
+
+    <!-- 检索公共条件：在售、未删除，关键词对标题或描述做字面量 LIKE 匹配。 -->
+    <sql id="Search_Base_Conditions">
+        WHERE i.status = 1
+          AND i.is_deleted = 0
+        <if test="query.keywordPattern != null">
+            AND (i.title LIKE #{query.keywordPattern} ESCAPE '!'
+                 OR i.description LIKE #{query.keywordPattern} ESCAPE '!')
+        </if>
+    </sql>
+
+    <!-- 除关键词外的所有条件只以 AND 追加，不改变关键词的 OR 范围。 -->
+    <sql id="Search_All_Conditions">
+        <include refid="Search_Base_Conditions"/>
+        <if test="query.categoryId != null">
+            AND i.category_id = #{query.categoryId}
+        </if>
+        <if test="query.conditionLevel != null">
+            AND i.condition_level = #{query.conditionLevel}
+        </if>
+        <if test="query.minPrice != null">
+            AND i.price &gt;= #{query.minPrice}
+        </if>
+        <if test="query.maxPrice != null">
+            AND i.price &lt;= #{query.maxPrice}
+        </if>
+        <if test="query.campus != null">
+            AND i.campus = #{query.campus}
+        </if>
+    </sql>
+
+    <select id="countSearchItems" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item i
+        <include refid="Search_All_Conditions"/>
+    </select>
+
+    <select id="countOnSaleByKeyword" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item i
+        <include refid="Search_Base_Conditions"/>
+    </select>
+
+    <select id="selectSearchItems" resultType="com.csu.loop.vo.ItemSearchItemVO">
+        SELECT i.id,
+               i.title,
+               i.price,
+               i.condition_level,
+               i.trade_mode,
+               i.campus,
+               i.category_id,
+               c.category_name,
+               i.owner_id,
+               u.nickname AS owner_name,
+               u.credit_score AS owner_credit_score,
+               DATE_FORMAT(i.created_at, '%Y-%m-%d %H:%i') AS created_at
+        FROM (
+            SELECT i.id,
+                   i.owner_id,
+                   i.title,
+                   i.price,
+                   i.condition_level,
+                   i.trade_mode,
+                   i.campus,
+                   i.category_id,
+                   i.created_at
+            FROM t_item i
+            <if test="query.sortKey == 'CREDIT_DESC'">
+                LEFT JOIN t_user su ON su.id = i.owner_id
+            </if>
+            <include refid="Search_All_Conditions"/>
+            <choose>
+                <when test="query.sortKey == 'PRICE_ASC'">
+                    ORDER BY i.price ASC, i.id ASC
+                </when>
+                <when test="query.sortKey == 'CREDIT_DESC'">
+                    ORDER BY su.credit_score DESC, i.created_at DESC, i.id DESC
+                </when>
+                <otherwise>
+                    ORDER BY i.created_at DESC, i.id DESC
+                </otherwise>
+            </choose>
+            LIMIT #{query.offset}, #{query.pageSize}
+        ) i
+        LEFT JOIN t_user u ON u.id = i.owner_id
+        LEFT JOIN t_category c ON c.id = i.category_id
+        <choose>
+            <when test="query.sortKey == 'PRICE_ASC'">
+                ORDER BY i.price ASC, i.id ASC
+            </when>
+            <when test="query.sortKey == 'CREDIT_DESC'">
+                ORDER BY u.credit_score DESC, i.created_at DESC, i.id DESC
+            </when>
+            <otherwise>
+                ORDER BY i.created_at DESC, i.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectOnSaleCampuses" resultType="string">
+        SELECT DISTINCT campus
+        FROM t_item
+        WHERE status = 1
+          AND is_deleted = 0
+          AND campus IS NOT NULL
+          AND campus &lt;&gt; ''
+        ORDER BY campus ASC
+    </select>
+
+    <select id="selectDetailById" resultType="com.csu.loop.vo.ItemDetailVO">
+        SELECT i.id,
+               i.owner_id,
+               i.title,
+               i.category_id,
+               c.category_name,
+               i.condition_level,
+               i.trade_mode,
+               i.expect_item,
+               i.price,
+               i.campus,
+               i.trade_place,
+               i.description,
+               i.status,
+               i.view_count,
+               DATE_FORMAT(i.created_at, '%Y-%m-%d %H:%i') AS created_at,
+               u.nickname AS seller_nickname,
+               u.credit_score AS seller_credit_score
+        FROM t_item i
+        LEFT JOIN t_category c ON c.id = i.category_id
+        LEFT JOIN t_user u ON u.id = i.owner_id
+        WHERE i.id = #{itemId}
+          AND i.is_deleted = 0
+          AND i.status &lt;&gt; 4
+    </select>
+
+    <select id="selectRecommendations" resultType="com.csu.loop.vo.ItemRecommendationVO">
+        SELECT i.id,
+               i.title,
+               i.price,
+               i.condition_level,
+               i.trade_mode,
+               i.campus,
+               i.category_id,
+               c.category_name,
+               i.owner_id,
+               u.nickname AS owner_name
+        FROM t_item i
+        LEFT JOIN t_category c ON c.id = i.category_id
+        LEFT JOIN t_user u ON u.id = i.owner_id
+        WHERE i.status = 1
+          AND i.is_deleted = 0
+          AND i.category_id = #{categoryId}
+          AND i.id &lt;&gt; #{excludeItemId}
+        ORDER BY i.created_at DESC, i.id DESC
+        LIMIT 4
+    </select>
+
+    <select id="countFeed" resultType="long">
+        SELECT COUNT(*)
+        FROM t_item i
+        LEFT JOIN t_category c ON c.id = i.category_id
+        WHERE i.status = 1
+          AND i.is_deleted = 0
+        <if test="tradeMode != null and tradeMode != ''">
+            AND i.trade_mode = #{tradeMode}
+        </if>
+        <if test="categoryId != null and categoryId &gt; 0">
+            AND (i.category_id = #{categoryId} OR c.parent_id = #{categoryId})
+        </if>
+    </select>
+
+    <select id="selectFeed" resultType="com.csu.loop.vo.ItemFeedRowVO">
+        SELECT i.id,
+               i.title,
+               i.category_id,
+               c.category_name,
+               i.condition_level,
+               i.trade_mode,
+               i.price,
+               i.campus,
+               i.cover_url,
+               i.created_at,
+               u.nickname AS owner_name
+        FROM t_item i
+        LEFT JOIN t_category c ON c.id = i.category_id
+        LEFT JOIN t_user u ON u.id = i.owner_id
+        WHERE i.status = 1
+          AND i.is_deleted = 0
+        <if test="tradeMode != null and tradeMode != ''">
+            AND i.trade_mode = #{tradeMode}
+        </if>
+        <if test="categoryId != null and categoryId &gt; 0">
+            AND (i.category_id = #{categoryId} OR c.parent_id = #{categoryId})
+        </if>
+        ORDER BY i.created_at DESC, i.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countOnSaleByCategory" resultType="com.csu.loop.vo.CategoryChipVO">
+        SELECT category_id AS id, COUNT(*) AS count
+        FROM t_item
+        WHERE status = 1 AND is_deleted = 0
+        GROUP BY category_id
+    </select>
+
+    <select id="countOnSaleTotal" resultType="long">
+        SELECT COUNT(*) FROM t_item WHERE status = 1 AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.csu.loop.po.Item">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_item
+        WHERE id = #{id}
+        FOR UPDATE
     </select>
 </mapper>

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.StatDailyMapper">
+
+    <sql id="Base_Column_List">
+        stat_date, publish_count, deal_count, donation_count, breach_count,
+        active_user_count, created_at, updated_at
+    </sql>
+
+    <select id="selectByDate" resultType="com.csu.loop.po.StatDaily">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_stat_daily
+        WHERE stat_date = #{statDate}
+    </select>
+
+    <select id="selectLatestBefore" resultType="com.csu.loop.po.StatDaily">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_stat_daily
+        WHERE stat_date &lt; #{date}
+        ORDER BY stat_date DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectBetween" resultType="com.csu.loop.po.StatDaily">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_stat_daily
+        WHERE stat_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY stat_date ASC
+    </select>
+
+    <!--
+        M11 每日聚合：一条 SQL 完成五项汇总并以 stat_date 主键覆盖写。
+        1) 幂等：ON DUPLICATE KEY UPDATE 覆盖同一 stat_date，重复执行不新增行；
+           created_at 只在首次插入时写入，updated_at 每次执行都刷新为当前时间。
+        2) 时间口径：[start, end) 左闭右开，按自然日归属。
+           - 发布量：t_item.created_at（不剔除后续下架/逻辑删除的历史发布）
+           - 成交量：t_order.finish_time 且 order_status=3
+           - 违约量：t_order.finish_time 且 order_status=5
+           - 捐赠量：t_donation_audit.audit_time 且 audit_result=1（审核事件不可变，
+             与 t_donation 状态变更在同一事务写入，不随 updated_at 漂移）
+           - 活跃用户数：五张明细表当日行为用户的 UNION 去重，排除 user_id<=0
+        3) 统计日数据不存在时各项 COUNT 返回 0，首次执行即写入全 0 行。
+    -->
+    <insert id="upsertDaily">
+        INSERT INTO t_stat_daily (
+            stat_date, publish_count, deal_count, donation_count, breach_count,
+            active_user_count, created_at, updated_at
+        )
+        SELECT
+            #{statDate},
+            (SELECT COUNT(*) FROM t_item
+              WHERE created_at &gt;= #{start} AND created_at &lt; #{end}),
+            (SELECT COUNT(*) FROM t_order
+              WHERE order_status = 3
+                AND finish_time &gt;= #{start} AND finish_time &lt; #{end}),
+            (SELECT COUNT(*) FROM t_donation_audit
+              WHERE audit_result = 1
+                AND audit_time &gt;= #{start} AND audit_time &lt; #{end}),
+            (SELECT COUNT(*) FROM t_order
+              WHERE order_status = 5
+                AND finish_time &gt;= #{start} AND finish_time &lt; #{end}),
+            (SELECT COUNT(*) FROM (
+                SELECT owner_id AS user_id FROM t_item
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+                UNION
+                SELECT initiator_id FROM t_order
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+                UNION
+                SELECT receiver_id FROM t_order
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+                UNION
+                SELECT donor_id FROM t_donation
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+                UNION
+                SELECT from_user_id FROM t_review
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+                UNION
+                SELECT user_id FROM t_credit_log
+                 WHERE created_at &gt;= #{start} AND created_at &lt; #{end}
+            ) active_user
+             WHERE active_user.user_id &gt; 0),
+            CURRENT_TIMESTAMP,
+            CURRENT_TIMESTAMP
+        FROM DUAL
+        ON DUPLICATE KEY UPDATE
+            publish_count = VALUES(publish_count),
+            deal_count = VALUES(deal_count),
+            donation_count = VALUES(donation_count),
+            breach_count = VALUES(breach_count),
+            active_user_count = VALUES(active_user_count),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+</mapper>

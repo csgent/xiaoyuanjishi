@@ -22,6 +22,10 @@ public class MyItemVO {
     private String createdAt;
     private String coverUrl;
     private List<String> images = new ArrayList<>();
+    /** 发布人信用分，仅待审核列表返回。 */
+    private Integer publisherCreditScore;
+    /** 发布人历史违规次数（负向信用流水条数），仅待审核列表返回。 */
+    private Integer violationCount;
 
     public Integer getId() {
         return id;
@@ -125,5 +129,21 @@ public class MyItemVO {
 
     public void setImages(List<String> images) {
         this.images = images == null ? new ArrayList<>() : images;
+    }
+
+    public Integer getPublisherCreditScore() {
+        return publisherCreditScore;
+    }
+
+    public void setPublisherCreditScore(Integer publisherCreditScore) {
+        this.publisherCreditScore = publisherCreditScore;
+    }
+
+    public Integer getViolationCount() {
+        return violationCount;
+    }
+
+    public void setViolationCount(Integer violationCount) {
+        this.violationCount = violationCount;
     }
 }

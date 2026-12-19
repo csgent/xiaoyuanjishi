@@ -20,6 +20,7 @@ import com.csu.loop.mapper.OrderMapper;
 import com.csu.loop.po.Appointment;
 import com.csu.loop.po.Item;
 import com.csu.loop.po.Order;
+import com.csu.loop.service.NotificationService;
 import com.csu.loop.service.OrderService;
 import com.csu.loop.vo.OrderVO;
 import jakarta.servlet.http.HttpSession;
@@ -33,9 +34,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 双模式流转服务实现。
@@ -46,6 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderServiceImpl implements OrderService {
 
+    private static final Log LOG = LogFactory.getLog(OrderServiceImpl.class);
+    private static final String TEMPLATE_ORDER_CONFIRMED = "ORDER_CONFIRMED";
     private static final int MY_PAGE_SIZE = 12;
     private static final int ORDER_NO_RETRY = 3;
     private static final int END_REASON_MAX_LENGTH = 255;
@@ -67,17 +75,23 @@ public class OrderServiceImpl implements OrderService {
     private final AppointmentMapper appointmentMapper;
     private final AppointmentSlotMapper appointmentSlotMapper;
     private final OrderNoGenerator orderNoGenerator;
+    private final NotificationService notificationService;
+    private final PlatformTransactionManager transactionManager;
 
     public OrderServiceImpl(OrderMapper orderMapper,
                             ItemMapper itemMapper,
                             AppointmentMapper appointmentMapper,
                             AppointmentSlotMapper appointmentSlotMapper,
-                            OrderNoGenerator orderNoGenerator) {
+                            OrderNoGenerator orderNoGenerator,
+                            NotificationService notificationService,
+                            PlatformTransactionManager transactionManager) {
         this.orderMapper = orderMapper;
         this.itemMapper = itemMapper;
         this.appointmentMapper = appointmentMapper;
         this.appointmentSlotMapper = appointmentSlotMapper;
         this.orderNoGenerator = orderNoGenerator;
+        this.notificationService = notificationService;
+        this.transactionManager = transactionManager;
     }
 
     @Override
@@ -180,6 +194,13 @@ public class OrderServiceImpl implements OrderService {
         if (rows != 1) {
             throw statusInvalid("流转单状态已变化，请刷新后重试");
         }
+        try {
+            notificationService.send(order.getInitiatorId(), TEMPLATE_ORDER_CONFIRMED,
+                    order.getOrderNo(), Collections.singletonMap("orderNo", order.getOrderNo()));
+        } catch (RuntimeException exception) {
+            // 通知写库失败不能回滚已确认的流转单，也不影响确认接口返回成功。
+            LOG.warn("流转单确认通知发送失败，orderId=" + orderId, exception);
+        }
     }
 
     @Override
@@ -241,8 +262,10 @@ public class OrderServiceImpl implements OrderService {
         closeItems(order);
     }
 
+    /**
+     * 每条超时流转单使用独立的 REQUIRES_NEW 事务：单条异常只回滚该条并记日志，不影响同批其他记录。
+     */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public int cancelExpired(int timeoutMinutes, int limit) {
         if (timeoutMinutes <= 0 || limit <= 0) {
             return 0;
@@ -252,19 +275,35 @@ public class OrderServiceImpl implements OrderService {
         if (expired == null || expired.isEmpty()) {
             return 0;
         }
+        TransactionTemplate timeoutTemplate = new TransactionTemplate(transactionManager);
+        timeoutTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         int closed = 0;
         for (Order order : expired) {
-            // 条件关闭：只有仍为待确认的单才会被关掉，重复执行天然幂等。
-            int rows = orderMapper.close(order.getId(), OrderStatus.CANCELLED,
-                    TIMEOUT_CANCEL_STATUSES, TIMEOUT_CANCEL_REASON);
-            if (rows != 1) {
-                continue;
+            try {
+                Boolean result = timeoutTemplate.execute(status -> cancelOneExpired(order));
+                if (Boolean.TRUE.equals(result)) {
+                    closed++;
+                }
+            } catch (RuntimeException exception) {
+                LOG.warn("关闭超时流转单失败，orderId=" + order.getId(), exception);
             }
-            releaseItems(order);
-            cancelPendingAppointment(order.getId());
-            closed++;
         }
         return closed;
+    }
+
+    /**
+     * 在独立事务内关闭一条超时未确认的流转单；返回 true 表示本次确实关闭成功。
+     */
+    private boolean cancelOneExpired(Order order) {
+        // 条件关闭：只有仍为待确认的单才会被关掉，重复执行天然幂等。
+        int rows = orderMapper.close(order.getId(), OrderStatus.CANCELLED,
+                TIMEOUT_CANCEL_STATUSES, TIMEOUT_CANCEL_REASON);
+        if (rows != 1) {
+            return false;
+        }
+        releaseItems(order);
+        cancelPendingAppointment(order.getId());
+        return true;
     }
 
     /**

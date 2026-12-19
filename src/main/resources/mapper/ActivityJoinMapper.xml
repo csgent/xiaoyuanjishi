@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ActivityJoinMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_activity_join (activity_id, user_id)
+        VALUES (#{activityId}, #{userId})
+    </insert>
+
+    <select id="countByActivityAndUser" resultType="int">
+        SELECT COUNT(*) FROM t_activity_join
+        WHERE activity_id = #{activityId} AND user_id = #{userId}
+    </select>
+</mapper>

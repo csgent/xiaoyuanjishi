@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ReportMapper">
+
+    <sql id="Base_Column_List">
+        id, reporter_id, target_type, target_id, reason, status,
+        handle_user, handle_remark, handled_at, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Report">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_report
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectPendingItemReports" resultType="com.csu.loop.po.Report">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_report
+        WHERE target_type = 'item'
+          AND target_id = #{itemId}
+          AND status = 0
+        ORDER BY id ASC
+    </select>
+
+    <update id="markHandled">
+        UPDATE t_report
+        SET status = #{toStatus},
+            handle_user = #{handleUser},
+            handle_remark = #{handleRemark},
+            handled_at = #{handledAt},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+    </update>
+</mapper>

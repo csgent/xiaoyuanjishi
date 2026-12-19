@@ -28,6 +28,18 @@ public interface SkillMapper {
     List<Skill> selectActiveByUser(@Param("userId") Integer userId);
 
     /**
+     * 按用户分页查询本人的全部技能记录（含已关闭），按主键倒序。
+     */
+    List<Skill> selectByUserId(@Param("userId") Integer userId,
+                               @Param("offset") long offset,
+                               @Param("pageSize") int pageSize);
+
+    /**
+     * 用户本人的技能记录总数（含已关闭）。
+     */
+    long countByUserId(@Param("userId") Integer userId);
+
+    /**
      * 技能大厅分页：排除自己，按实时匹配度降序、发布时间倒序。
      *
      * @param myOfferTags 当前用户可提供标签并集，可为空列表

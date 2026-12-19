@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>10 万条物品 · 列表查询执行计划</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f8;color:#182230;font-family:"Microsoft YaHei","Segoe UI",Arial,sans-serif}
+.sheet{width:1540px;margin:26px auto;background:#fff;border-radius:24px;padding:46px 52px 40px;box-shadow:0 16px 46px rgba(15,35,70,.12)}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.eyebrow{color:#2563eb;font-weight:700;letter-spacing:1.7px;font-size:15px}
+.env{color:#64748b;font-size:14px;background:#f1f5f9;border-radius:999px;padding:8px 15px}
+h1{font-size:44px;line-height:1.2;margin:0 0 12px;letter-spacing:-.5px}
+.lead{margin:0;color:#475569;font-size:19px;line-height:1.65}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:27px 0 28px}
+.metric{border:1px solid #dbe4ef;border-radius:15px;padding:16px 19px;background:#f8fafc}
+.metric.good{background:#ecfdf5;border-color:#bbf7d0}
+.metric.blue{background:#eff6ff;border-color:#bfdbfe}
+.metric-value{font-size:31px;font-weight:750;line-height:1.25;color:#0f172a}
+.metric-label{font-size:14px;color:#64748b;margin-top:7px}
+.section-label{font-size:15px;font-weight:700;color:#334155;margin:0 0 11px;display:flex;justify-content:space-between}
+.section-label span{font-weight:400;color:#64748b}
+.case{border:1px solid #dbe4ef;border-radius:17px;margin-top:16px;overflow:hidden;background:#fff}
+.case-head{display:flex;gap:14px;align-items:flex-start;padding:18px 22px 14px}
+.case-index{background:#dbeafe;color:#1d4ed8;font-weight:750;font-size:16px;border-radius:10px;padding:7px 11px;line-height:1}
+h2{font-size:22px;margin:0 0 6px;line-height:1.35}
+.case-meta{font-size:14px;color:#64748b;line-height:1.55}
+.pill{margin-left:auto;border:0;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;font-size:14px;padding:9px 15px;white-space:nowrap}
+.pill.warn-pill{background:#fef3c7;color:#92400e}
+.table-wrap{margin:0 22px;border:1px solid #e2e8f0;border-radius:11px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px;font-family:Consolas,"Microsoft YaHei",monospace}
+th{background:#f1f5f9;color:#475569;text-align:left;font-weight:700;padding:10px 10px;white-space:nowrap}
+td{padding:10px 10px;border-top:1px solid #e8eef5;white-space:nowrap;vertical-align:middle}
+tbody tr.hit td{background:#f0fdf4}
+tbody tr.warn td{background:#fffbeb}
+.key{background:#dcfce7;color:#166534;border-radius:6px;padding:3px 7px;font-weight:700}
+tr.warn .key{background:#fef3c7;color:#92400e}
+.note{margin:13px 22px 19px;padding:11px 15px;background:#f8fafc;border-left:4px solid #60a5fa;border-radius:0 8px 8px 0;color:#475569;font-size:14.5px;line-height:1.65}
+.note b{color:#1e3a8a}
+.note code{background:#e2e8f0;color:#0f172a;padding:2px 6px;border-radius:4px}
+.legend{display:flex;gap:18px;align-items:center;color:#64748b;font-size:13.5px;margin:18px 2px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.legend .green{background:#86efac} .legend .amber{background:#fcd34d}
+.footer{margin-top:24px;padding-top:17px;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.65}
+.footer code{color:#334155}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="top"><div class="eyebrow">CAMPUS LOOP · API-31 性能验收证据</div><div class="env">MySQL 5.7.30 · 127.0.0.1 · 2026-12-19</div></div>
+  <h1>10 万条物品 · 列表查询执行计划</h1>
+  <p class="lead">100,000 条性能样本已写入本机 MySQL；以下计划由最终 MyBatis SQL 的等价语句实际执行 EXPLAIN 得到。列表用两阶段查询，先按白名单索引排序取 12 个 id，再回表组装。</p>
+  <div class="metrics"><div class="metric "><div class="metric-value">100,029</div><div class="metric-label">t_item 总记录数</div></div><div class="metric blue"><div class="metric-value">80,015</div><div class="metric-label">status=1 在售记录数</div></div><div class="metric good"><div class="metric-value">171.5 ms</div><div class="metric-label">14 个场景 × 5 轮中的最大 HTTP 耗时</div></div><div class="metric good"><div class="metric-value">35 ms</div><div class="metric-label">默认排序 5 轮最大耗时</div></div></div>
+  <div class="section-label">MySQL EXPLAIN 关键列 <span>绿色 = 使用索引；黄色 = 仍有 filesort 的索引过滤路径</span></div>
+  
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">01</div>
+        <div>
+          <h2>默认排序 · created_at desc</h2>
+          <div class="case-meta"><code>ORDER BY i.created_at DESC, i.id DESC LIMIT 0, 12</code></div>
+        </div>
+        <button class="pill">走索引</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>select_type</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody><tr class=""><td>1</td><td>PRIMARY</td><td>u</td><td>ALL</td><td>NULL</td><td>NULL</td><td>NULL</td><td>4</td><td>Using where; Using join buffer (Block Nested Loop)</td></tr><tr class="hit"><td>1</td><td>PRIMARY</td><td>c</td><td>eq_ref</td><td><span class="key">PRIMARY</span></td><td>4</td><td>i.category_id</td><td>1</td><td>NULL</td></tr><tr class="hit"><td>2</td><td>DERIVED</td><td>i</td><td>range</td><td><span class="key">idx_status_deleted_created</span></td><td>2</td><td>NULL</td><td>49414</td><td>Using index condition</td></tr></tbody></table></div>
+      <div class="note"><b>DERIVED i</b> 在 80,015 条在售记录上走 <code>idx_status_deleted_created</code>（range，扫描 49,414 行估算），直接产出排序后的 12 行；外层只对这 12 行回表并组装卖家、分类。</div>
+    </section>
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">02</div>
+        <div>
+          <h2>价格升序 · price asc</h2>
+          <div class="case-meta"><code>ORDER BY i.price ASC, i.id ASC LIMIT 0, 12</code></div>
+        </div>
+        <button class="pill">走索引</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>select_type</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody><tr class=""><td>1</td><td>PRIMARY</td><td>u</td><td>ALL</td><td>NULL</td><td>NULL</td><td>NULL</td><td>4</td><td>Using where; Using join buffer (Block Nested Loop)</td></tr><tr class="hit"><td>1</td><td>PRIMARY</td><td>c</td><td>eq_ref</td><td><span class="key">PRIMARY</span></td><td>4</td><td>i.category_id</td><td>1</td><td>NULL</td></tr><tr class="hit"><td>2</td><td>DERIVED</td><td>i</td><td>ref</td><td><span class="key">idx_status_deleted_price</span></td><td>2</td><td>const,const</td><td>49414</td><td>Using index condition</td></tr></tbody></table></div>
+      <div class="note"><b>DERIVED i</b> 走 <code>idx_status_deleted_price</code>（ref，key_len=2）；同价时用主键 id 升序作为稳定次序。外层同样只处理 12 行。</div>
+    </section>
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">03</div>
+        <div>
+          <h2>卖家信用降序 · credit desc</h2>
+          <div class="case-meta"><code>ORDER BY su.credit_score DESC, i.created_at DESC, i.id DESC LIMIT 0, 12</code></div>
+        </div>
+        <button class="pill warn-pill">索引过滤 + 排序</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>select_type</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody><tr class=""><td>1</td><td>PRIMARY</td><td>u</td><td>ALL</td><td>NULL</td><td>NULL</td><td>NULL</td><td>4</td><td>Using where; Using join buffer (Block Nested Loop)</td></tr><tr class="hit"><td>1</td><td>PRIMARY</td><td>c</td><td>eq_ref</td><td><span class="key">PRIMARY</span></td><td>4</td><td>i.category_id</td><td>1</td><td>NULL</td></tr><tr class="hit warn"><td>2</td><td>DERIVED</td><td>i</td><td>ref</td><td><span class="key">idx_status_category_created</span></td><td>1</td><td>const</td><td>49414</td><td>Using where; Using temporary; Using filesort</td></tr><tr class=""><td>2</td><td>DERIVED</td><td>su</td><td>ALL</td><td>NULL</td><td>NULL</td><td>NULL</td><td>4</td><td>Using where; Using join buffer (Block Nested Loop)</td></tr></tbody></table></div>
+      <div class="note"><b>DERIVED i</b> 先用 <code>idx_status_category_created</code> 过滤在售集，再连接 4 行卖家表按信用分 filesort。信用分位于 t_user，不属于 t_item 索引；该场景 5 轮最大耗时 <b>171.5 ms</b>，仍满足 ≤300 ms。</div>
+    </section>
+  <div class="legend"><span><i class="green"></i>key 非 NULL，走索引</span><span><i class="amber"></i>候选集仍需排序，但已用索引过滤</span><span>为便于阅读省略 possible_keys / partitions / filtered，完整表格见 raw/</span></div>
+  <div class="footer">证据来源：<code>mysql --table -e "EXPLAIN ..."</code>，原始输出与完整 SQL 位于 <code>docs/perf/raw/</code>；HTTP 耗时为 2026-12-19 本机回环实测，每场景预热 1 次、记录 5 次，详见 <code>docs/perf/benchmark-results.json</code>。这是本机验收数据，不等同于生产 SLA。</div>
+</main>
+</body>
+</html>

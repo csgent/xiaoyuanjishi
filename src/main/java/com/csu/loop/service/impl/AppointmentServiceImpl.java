@@ -104,7 +104,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (orderId == null) {
             throw param("流转单id不能为空");
         }
-        Order order = orderMapper.selectById(orderId);
+        // 锁住流转单行，串行化同一订单的并发预约；配合 t_appointment.uk_order_id 唯一索引，
+        // 保证“一单一预约”且不会因并发先占用名额再回滚。
+        Order order = orderMapper.selectByIdForUpdate(orderId);
         if (order == null) {
             throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
         }

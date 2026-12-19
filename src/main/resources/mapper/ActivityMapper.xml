@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ActivityMapper">
+
+    <sql id="activityColumns">
+        id, title, description, club_id, start_at, end_at, place, quota, joined,
+        status, created_at, updated_at
+    </sql>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="clubId != null">
+                AND club_id = #{clubId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%')
+                    OR place LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectById" resultType="com.csu.loop.po.Activity">
+        SELECT <include refid="activityColumns"/> FROM t_activity WHERE id = #{id}
+    </select>
+
+    <select id="selectPage" resultType="com.csu.loop.po.Activity">
+        SELECT <include refid="activityColumns"/>
+        FROM t_activity
+        <include refid="pageWhere"/>
+        ORDER BY start_at DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM t_activity
+        <include refid="pageWhere"/>
+    </select>
+
+    <update id="reserveQuota">
+        UPDATE t_activity
+        SET joined = joined + 1
+        WHERE id = #{id} AND (quota = 0 OR joined &lt; quota)
+    </update>
+
+    <update id="releaseQuota">
+        UPDATE t_activity
+        SET joined = joined - 1
+        WHERE id = #{id} AND joined &gt; 0
+    </update>
+
+    <update id="markEnded">
+        UPDATE t_activity
+        SET status = 2
+        WHERE id = #{id} AND status IN (0, 1)
+          AND end_at IS NOT NULL AND end_at &lt;= NOW()
+    </update>
+
+    <select id="selectEndedIds" resultType="java.lang.Integer">
+        SELECT id FROM t_activity
+        WHERE id &gt; #{afterId}
+          AND (status IN (2, 3)
+               OR (end_at IS NOT NULL AND end_at &lt;= NOW()))
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+</mapper>

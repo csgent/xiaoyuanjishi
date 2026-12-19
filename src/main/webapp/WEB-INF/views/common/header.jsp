@@ -10,8 +10,13 @@
     <title>${empty pageTitle ? 'CampusLoop' : pageTitle} · CampusLoop</title>
     <link rel="stylesheet" href="${ctx}/static/vendor/bootstrap.min.css">
     <link rel="stylesheet" href="${ctx}/static/css/app.css">
+    <c:if test="${not empty pageStyle}">
+        <link rel="stylesheet" href="${ctx}/static/css/${pageStyle}">
+    </c:if>
 </head>
-<body class="${empty bodyClass ? '' : bodyClass}" data-context-path="${ctx}">
+<body class="${empty bodyClass ? '' : bodyClass}" data-context-path="${ctx}"
+      data-user-id="${empty currentUser ? '' : currentUser.id}"
+      data-user-role="${empty currentUser ? '' : currentUser.role}">
 <a class="skip-link" href="#main">跳到主要内容</a>
 
 <header class="site-header">
@@ -35,15 +40,20 @@
                href="${ctx}/" data-nav="home">首页</a>
             <a class="main-nav__link ${activeNav == 'market' ? 'is-active' : ''}"
                href="${ctx}/items" data-nav="market">闲置集市</a>
-            <a class="main-nav__link ${activeNav == 'help' ? 'is-active' : ''}"
-               href="${ctx}/help" data-nav="help">求助互助</a>
-            <a class="main-nav__link ${activeNav == 'charity' ? 'is-active' : ''}"
-               href="${ctx}/charity" data-nav="charity">公益活动</a>
+            <a class="main-nav__link ${activeNav == 'my-items' ? 'is-active' : ''}"
+               href="${ctx}/my-items" data-nav="my-items">我的闲置</a>
+            <a class="main-nav__link ${activeNav == 'orders' ? 'is-active' : ''}"
+               href="${ctx}/orders" data-nav="orders">流转单</a>
+            <a class="main-nav__link ${activeNav == 'appointments' ? 'is-active' : ''}"
+               href="${ctx}/appointments" data-nav="appointments">面交预约</a>
+            <a class="main-nav__link ${activeNav == 'messages' ? 'is-active' : ''}"
+               href="${ctx}/messages" data-nav="messages">消息</a>
         </nav>
 
         <div class="header-actions">
             <c:choose>
                 <c:when test="${not empty currentUser}">
+                    <a class="btn-app btn-app--primary btn-app--sm header-publish" href="${ctx}/items/new">发布闲置</a>
                     <a class="credit-chip" href="${ctx}/credit" data-nav="credit"
                        title="信用分 ${currentUser.creditScore}，点击查看规则">
                         <span class="credit-chip__icon" aria-hidden="true">
@@ -91,8 +101,10 @@
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="${ctx}/profile" data-nav="profile">个人主页</a></li>
                             <li><a class="dropdown-item" href="${ctx}/my-items" data-nav="my-items">我的闲置</a></li>
+                            <li><a class="dropdown-item" href="${ctx}/orders" data-nav="orders">我的流转单</a></li>
+                            <li><a class="dropdown-item" href="${ctx}/appointments" data-nav="appointments">我的面交预约</a></li>
+                            <li><a class="dropdown-item" href="${ctx}/messages" data-nav="messages">消息通知</a></li>
                             <li><a class="dropdown-item" href="${ctx}/credit" data-nav="credit">信用与积分</a></li>
-                            <li><a class="dropdown-item" href="${ctx}/settings" data-nav="settings">账号设置</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <button type="button" class="dropdown-item dropdown-item--danger"
@@ -103,7 +115,6 @@
                 </c:when>
                 <c:otherwise>
                     <a class="btn-app btn-app--ghost" href="${ctx}/login">登录</a>
-                    <a class="btn-app btn-app--primary" href="${ctx}/register">注册</a>
                 </c:otherwise>
             </c:choose>
         </div>

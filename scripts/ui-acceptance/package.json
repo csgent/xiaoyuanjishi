@@ -1,0 +1,11 @@
+{
+  "name": "loop-ui-acceptance",
+  "private": true,
+  "description": "管理端审核工作台浏览器验收脚本（Playwright Core）",
+  "scripts": {
+    "test": "node ui-acceptance.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

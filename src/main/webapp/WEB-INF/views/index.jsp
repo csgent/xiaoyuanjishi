@@ -1,7 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<c:set var="pageTitle" value="首页"/>
-<c:set var="activeNav" value="home"/>
+<c:set var="pageTitle" value="${empty pageTitle ? '首页' : pageTitle}"/>
+<c:set var="activeNav" value="${empty activeNav ? 'home' : activeNav}"/>
 <c:set var="bodyClass" value="page-home"/>
 <c:set var="pageScript" value="home.js"/>
 <%@ include file="common/header.jsp" %>
@@ -12,10 +12,10 @@
             <div class="hero__copy">
                 <div class="hero__eyebrow">
                     <span class="pulse-dot" aria-hidden="true"></span>
-                    校园闲置流转 · 本周 128 件新上架
+                    校园闲置流转 · 同校同学的闲置集市
                 </div>
                 <h1>让闲置，<em>继续发光</em>。</h1>
-                <p>教材、数码、宿舍好物，在同校同学之间重新流动。支持寄售、以物换物与公益捐赠，面交更安心。</p>
+                <p>教材、数码、宿舍好物，在同校同学之间重新流动。支持寄售与以物换物，面交更安心。</p>
 
                 <form class="hero-search" id="heroSearch" role="search">
                     <span class="hero-search__icon" aria-hidden="true">
@@ -31,11 +31,6 @@
                     <button type="submit" class="btn-app btn-app--primary">搜索</button>
                 </form>
 
-                <div class="hero__stats">
-                    <div class="hero-stat"><strong>2,486</strong><span>件闲置在售</span></div>
-                    <div class="hero-stat"><strong>1,320</strong><span>次成功流转</span></div>
-                    <div class="hero-stat"><strong>98<small>%</small></strong><span>面交好评率</span></div>
-                </div>
             </div>
 
             <div class="hero__visual" aria-hidden="true">
@@ -49,33 +44,17 @@
                     <img src="${ctx}/static/img/cover-camera.svg" alt="" width="280" height="184">
                     <span class="loop-card__tag">数码电子</span>
                 </div>
-                <div class="match-chip">
-                    <span class="match-chip__avatars"><span>林</span><span>周</span></span>
-                    <span class="match-chip__text">
-                        <strong>匹配成功</strong>
-                        <small>刚刚完成一次流转</small>
-                    </span>
-                    <span class="match-chip__check">✓</span>
-                </div>
                 <span class="float-tag float-tag--top">同校面交</span>
-                <span class="float-tag float-tag--bottom">低碳 +12kg</span>
+                <span class="float-tag float-tag--bottom">以物换物</span>
             </div>
         </div>
     </div>
 </section>
 
 <div class="container-app">
-    <c:set var="alertType" value="info"/>
-    <c:set var="alertTitle" value="开学季 · 闲置流转周"/>
-    <c:set var="alertMessage" value="发布闲置得 2 积分，完成面交再得 5 积分。公益捐赠还可获得社团认证凭证。"/>
-    <c:set var="alertActionText" value="查看规则"/>
-    <c:set var="alertActionUrl" value="${ctx}/rules"/>
-    <c:set var="alertDismissible" value="true"/>
-    <%@ include file="common/alert.jsp" %>
-
     <div class="category-strip" aria-label="物品分类">
         <c:forEach items="${categories}" var="category" varStatus="status">
-            <button type="button" class="category-chip ${status.first ? 'is-active' : ''}"
+            <button type="button" class="category-chip ${(empty categoryId ? 0 : categoryId) == category.id ? 'is-active' : ''}"
                     data-category="${category.id}">
                 <span class="category-chip__icon" aria-hidden="true">${category.icon}</span>
                 <span>${category.name}</span>
@@ -83,6 +62,83 @@
             </button>
         </c:forEach>
     </div>
+
+    <c:if test="${not empty recommendations and not empty recommendations.list}">
+        <section class="home-recommendation" id="homeRecommendation"
+                 aria-labelledby="recommendTitle" data-strategy="${recommendations.strategy}">
+            <div class="section-head">
+                <div>
+                    <h2 id="recommendTitle">猜你喜欢</h2>
+                    <p>根据你的浏览与收藏，挑选同校好物</p>
+                </div>
+                <span class="recommend-strategy ${recommendations.strategy == 'hotlist' ? 'is-hotlist' : 'is-personalized'}"
+                      id="recommendStrategy">
+                    <span class="recommend-strategy__dot" aria-hidden="true"></span>
+                    <c:out value="${recommendations.strategyLabel}"/>
+                </span>
+            </div>
+            <div class="recommend-grid" id="recommendGrid">
+                <c:forEach items="${recommendations.list}" var="item" varStatus="status">
+                    <article class="recommend-card">
+                        <div class="recommend-card__media-wrap">
+                            <a class="recommend-card__media" href="${ctx}/items/${item.id}"
+                               data-track-item="${item.id}" data-track-action="view"
+                               aria-label="查看推荐物品">
+                                <img src="<c:out value='${ctx}${item.coverUrl}'/>"
+                                     alt="<c:out value='${item.title}'/>" width="480" height="320"
+                                     loading="lazy">
+                                <span class="mode-badge mode-badge--${item.tradeMode == 'exchange' ? 'swap' : 'consign'}">
+                                    <c:out value="${item.tradeModeLabel}"/>
+                                </span>
+                            </a>
+                            <span class="recommend-card__rank" aria-hidden="true">0${status.index + 1}</span>
+                        </div>
+                        <div class="recommend-card__body">
+                            <div class="recommend-card__meta">
+                                <span class="recommend-card__category">
+                                    <c:out value="${item.categoryName}"/>
+                                </span>
+                                <span class="meta-dot" aria-hidden="true"></span>
+                                <span><c:out value="${item.campus}"/></span>
+                            </div>
+                            <h3 class="recommend-card__title">
+                                <a href="${ctx}/items/${item.id}" data-track-item="${item.id}"
+                                   data-track-action="view"><c:out value="${item.title}"/></a>
+                            </h3>
+                            <p class="recommend-card__reason">
+                                <span class="recommend-card__reason-icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+                                        <path d="M10 2.8 12.1 7l4.6.6-3.4 3.2.8 4.6L10 13.2l-4.1 2.2.8-4.6L3.3 7.6 7.9 7 10 2.8Z"
+                                              stroke="currentColor" stroke-width="1.5"
+                                              stroke-linejoin="round"/>
+                                    </svg>
+                                </span>
+                                <span><c:out value="${item.reason}"/></span>
+                            </p>
+                            <div class="recommend-card__footer">
+                                <div class="item-price">
+                                    <c:choose>
+                                        <c:when test="${item.tradeMode == 'consign'}">
+                                            <strong>¥ <c:out value="${item.price}"/></strong>
+                                            <span class="item-price__note">寄售好价</span>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <strong>以物换物</strong>
+                                            <span class="item-price__note">交换</span>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </div>
+                                <div class="item-owner">
+                                    <span class="avatar avatar--sm" aria-hidden="true">同</span>
+                                    <span><c:out value="${item.ownerName}"/></span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </c:forEach>
+            </div>
+        </section>
+    </c:if>
 
     <section class="listing" aria-labelledby="listingTitle">
         <div class="section-head">
@@ -92,21 +148,24 @@
             </div>
             <div class="listing-tools">
                 <div class="trade-tabs" role="tablist" aria-label="流转方式">
-                    <button type="button" class="trade-tab is-active" data-mode="all"
-                            role="tab" aria-selected="true">全部</button>
-                    <button type="button" class="trade-tab" data-mode="consign"
-                            role="tab" aria-selected="false">寄售</button>
-                    <button type="button" class="trade-tab" data-mode="charity"
-                            role="tab" aria-selected="false">公益</button>
-                    <button type="button" class="trade-tab" data-mode="swap"
-                            role="tab" aria-selected="false">交换</button>
+                    <button type="button" class="trade-tab ${(empty mode ? 'all' : mode) == 'all' ? 'is-active' : ''}"
+                            data-mode="all" role="tab" aria-selected="${(empty mode ? 'all' : mode) == 'all'}">全部</button>
+                    <button type="button" class="trade-tab ${(empty mode ? 'all' : mode) == 'consign' ? 'is-active' : ''}"
+                            data-mode="consign" role="tab"
+                            aria-selected="${(empty mode ? 'all' : mode) == 'consign'}">寄售</button>
+                    <button type="button" class="trade-tab ${(empty mode ? 'all' : mode) == 'charity' ? 'is-active' : ''}"
+                            data-mode="charity" role="tab"
+                            aria-selected="${(empty mode ? 'all' : mode) == 'charity'}">公益</button>
+                    <button type="button" class="trade-tab ${(empty mode ? 'all' : mode) == 'swap' ? 'is-active' : ''}"
+                            data-mode="swap" role="tab"
+                            aria-selected="${(empty mode ? 'all' : mode) == 'swap'}">交换</button>
                 </div>
                 <label class="sort-select">
                     <span class="visually-hidden">排序方式</span>
                     <select id="sortSelect">
                         <option value="latest">最新发布</option>
-                        <option value="priceAsc">价格从低到高</option>
-                        <option value="credit">信用优先</option>
+                        <option value="price_asc">价格从低到高</option>
+                        <option value="credit_desc">信用优先</option>
                     </select>
                     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                         <path d="m3 4.5 3 3 3-3" stroke="currentColor" stroke-width="1.5"
@@ -147,23 +206,18 @@
             </c:forEach>
         </div>
 
-        <div class="item-grid" id="itemGrid" data-page="${page.pageNum}" data-mode="all"
-             data-category="0" aria-live="polite">
+        <div class="item-grid" id="itemGrid" data-page="${page.pageNum}"
+             data-mode="${empty mode ? 'all' : mode}" data-category="${empty categoryId ? 0 : categoryId}"
+             data-page-size="${page.pageSize}" data-total-pages="${page.totalPages}" aria-live="polite">
             <c:forEach items="${page.list}" var="item">
                 <article class="item-card">
                     <a class="item-card__media" href="${ctx}/items/${item.id}"
-                       data-item-link="${item.id}" aria-label="查看 ${item.title}">
+                       data-item-link="${item.id}" data-track-item="${item.id}"
+                       data-track-action="view" aria-label="查看 ${item.title}">
                         <img src="${ctx}${item.coverUrl}" alt="${item.title}" width="640" height="420"
                              loading="lazy">
                         <span class="mode-badge mode-badge--${item.modeKey}">${item.modeLabel}</span>
                     </a>
-                    <button type="button" class="fav-btn" data-favorite="${item.id}"
-                            aria-label="收藏 ${item.title}">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <path d="M10 17s-6.2-3.7-6.2-8.2A3.4 3.4 0 0 1 10 6.4a3.4 3.4 0 0 1 6.2 2.4C16.2 13.3 10 17 10 17Z"
-                                  stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
                     <div class="item-card__body">
                         <div class="item-card__meta">
                             <span class="condition-tag">${item.conditionLevel}</span>
@@ -173,7 +227,8 @@
                             <span>${item.timeLabel}</span>
                         </div>
                         <h3 class="item-card__title">
-                            <a href="${ctx}/items/${item.id}" data-item-link="${item.id}">${item.title}</a>
+                            <a href="${ctx}/items/${item.id}" data-item-link="${item.id}"
+                               data-track-item="${item.id}" data-track-action="view">${item.title}</a>
                         </h3>
                         <div class="item-card__footer">
                             <div class="item-price ${item.priceClass}">
@@ -205,61 +260,6 @@
         </div>
     </section>
 
-    <section class="state-lab" aria-labelledby="stateTitle">
-        <div class="section-head">
-            <div>
-                <h2 id="stateTitle">状态组件</h2>
-                <p>分页加载、空列表与失败重试的完整形态，与列表共用同一套样式</p>
-            </div>
-            <span class="state-lab__hint">交互状态示例</span>
-        </div>
-        <div class="state-lab__grid">
-            <article class="state-preview">
-                <div class="state-preview__head">
-                    <span class="state-preview__label">加载中</span>
-                    <span class="state-preview__meta">Skeleton</span>
-                </div>
-                <div class="mini-skeleton" aria-hidden="true">
-                    <div class="skeleton mini-skeleton__media"></div>
-                    <div class="skeleton skeleton--title"></div>
-                    <div class="skeleton skeleton--line"></div>
-                    <div class="mini-skeleton__row">
-                        <div class="skeleton skeleton--price"></div>
-                        <div class="skeleton skeleton--avatar"></div>
-                    </div>
-                </div>
-                <p class="state-preview__note">保留列表高度，避免加载时页面跳动。</p>
-            </article>
-
-            <article class="state-preview">
-                <div class="state-preview__head">
-                    <span class="state-preview__label">空状态</span>
-                    <span class="state-preview__meta">Empty</span>
-                </div>
-                <div class="mini-empty">
-                    <img src="${ctx}/static/img/empty-box.svg" alt="" width="78" height="58">
-                    <strong>还没有匹配的闲置</strong>
-                    <p>发布一件，让循环从你开始。</p>
-                    <a class="btn-app btn-app--primary btn-app--sm" href="${ctx}/items/new"
-                       data-nav="publish">去发布</a>
-                </div>
-            </article>
-
-            <article class="state-preview">
-                <div class="state-preview__head">
-                    <span class="state-preview__label">错误重试</span>
-                    <span class="state-preview__meta">Error</span>
-                </div>
-                <div class="mini-error">
-                    <span class="mini-error__icon" aria-hidden="true">!</span>
-                    <strong>加载失败，点击重试</strong>
-                    <p>网络连接中断，已有内容不会被清空。</p>
-                    <button type="button" class="btn-app btn-app--ghost btn-app--sm"
-                            data-demo-retry>重新加载</button>
-                </div>
-            </article>
-        </div>
-    </section>
 </div>
 
 <template id="itemCardTemplate">
@@ -268,12 +268,6 @@
             <img src="" alt="" width="640" height="420" loading="lazy">
             <span class="mode-badge"></span>
         </a>
-        <button type="button" class="fav-btn" aria-label="收藏">
-            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M10 17s-6.2-3.7-6.2-8.2A3.4 3.4 0 0 1 10 6.4a3.4 3.4 0 0 1 6.2 2.4C16.2 13.3 10 17 10 17Z"
-                      stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-            </svg>
-        </button>
         <div class="item-card__body">
             <div class="item-card__meta">
                 <span class="condition-tag"></span>

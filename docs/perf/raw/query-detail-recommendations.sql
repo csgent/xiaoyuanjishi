@@ -1,0 +1,1 @@
+SELECT i.id,i.title,i.price,i.condition_level,i.trade_mode,i.campus,i.category_id,c.category_name,i.owner_id,u.nickname AS owner_name FROM t_item i LEFT JOIN t_category c ON c.id=i.category_id LEFT JOIN t_user u ON u.id=i.owner_id WHERE i.status=1 AND i.is_deleted=0 AND i.category_id=3 AND i.id<>23 ORDER BY i.created_at DESC,i.id DESC LIMIT 4

@@ -5,7 +5,61 @@
 <mapper namespace="com.csu.loop.mapper.OperLogMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_oper_log (user_id, user_name, role, oper_type, oper_desc, client_ip)
-        VALUES (#{userId}, #{userName}, #{role}, #{operType}, #{operDesc}, #{clientIp})
+        INSERT INTO t_oper_log (user_id, user_name, role, oper_type, oper_desc, client_ip, created_at)
+        VALUES (#{userId}, #{userName}, #{role}, #{operType}, #{operDesc}, #{clientIp},
+                COALESCE(#{createdAt}, NOW()))
     </insert>
+
+    <insert id="batchInsert">
+        INSERT INTO t_oper_log (user_id, user_name, role, oper_type, oper_desc, client_ip, created_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userId}, #{item.userName}, #{item.role}, #{item.operType}, #{item.operDesc},
+             #{item.clientIp}, #{item.createdAt})
+        </foreach>
+    </insert>
+
+    <sql id="queryWhere">
+        <where>
+            <if test="userId != null">
+                AND user_id = #{userId}
+            </if>
+            <if test="userName != null and userName != ''">
+                AND user_name LIKE CONCAT('%', #{userName}, '%')
+            </if>
+            <if test="operType != null and operType != ''">
+                AND oper_type = #{operType}
+            </if>
+            <if test="role != null and role != ''">
+                AND role = #{role}
+            </if>
+            <if test="startAt != null">
+                AND created_at &gt;= #{startAt}
+            </if>
+            <if test="endAt != null">
+                AND created_at &lt;= #{endAt}
+            </if>
+        </where>
+    </sql>
+
+    <select id="countByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM t_oper_log
+        <include refid="queryWhere"/>
+    </select>
+
+    <select id="selectPageByQuery" resultType="com.csu.loop.po.OperLog">
+        SELECT id, user_id, user_name, role, oper_type, oper_desc, client_ip, created_at
+        FROM t_oper_log
+        <include refid="queryWhere"/>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectAllByQuery" resultType="com.csu.loop.po.OperLog">
+        SELECT id, user_id, user_name, role, oper_type, oper_desc, client_ip, created_at
+        FROM t_oper_log
+        <include refid="queryWhere"/>
+        ORDER BY created_at DESC, id DESC
+    </select>
 </mapper>

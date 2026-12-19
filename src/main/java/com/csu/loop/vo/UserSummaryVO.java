@@ -5,6 +5,8 @@ package com.csu.loop.vo;
  */
 public class UserSummaryVO {
 
+    private Integer id;
+    private String role;
     private String nickname;
     private Integer creditScore;
     private Integer unreadCount;
@@ -25,6 +27,22 @@ public class UserSummaryVO {
 
     public String getNickname() {
         return nickname;
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 
     public void setNickname(String nickname) {

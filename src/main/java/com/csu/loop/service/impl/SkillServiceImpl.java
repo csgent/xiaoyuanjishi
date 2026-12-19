@@ -1,5 +1,7 @@
 package com.csu.loop.service.impl;
 
+import com.csu.loop.aspect.OperLogContext;
+import com.csu.loop.aspect.annotation.OperLog;
 import com.csu.loop.common.BusinessException;
 import com.csu.loop.common.PageQuery;
 import com.csu.loop.common.PageResult;
@@ -13,7 +15,6 @@ import com.csu.loop.mapper.OperLogMapper;
 import com.csu.loop.mapper.SkillMapper;
 import com.csu.loop.mapper.UserMapper;
 import com.csu.loop.po.Message;
-import com.csu.loop.po.OperLog;
 import com.csu.loop.po.Skill;
 import com.csu.loop.po.User;
 import com.csu.loop.service.SkillService;
@@ -69,14 +70,12 @@ public class SkillServiceImpl implements SkillService {
     private final SkillMapper skillMapper;
     private final UserMapper userMapper;
     private final MessageMapper messageMapper;
-    private final OperLogMapper operLogMapper;
 
     public SkillServiceImpl(SkillMapper skillMapper, UserMapper userMapper,
                             MessageMapper messageMapper, OperLogMapper operLogMapper) {
         this.skillMapper = skillMapper;
         this.userMapper = userMapper;
         this.messageMapper = messageMapper;
-        this.operLogMapper = operLogMapper;
     }
 
     @Override
@@ -186,6 +185,7 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @OperLog(operType = "SKILL_INVITE", operDesc = "技能互换邀约")
     public void invite(HttpSession session, Integer id, SkillInviteRequest request) {
         Integer userId = requireUserId(session);
         if (id == null) {
@@ -225,29 +225,24 @@ public class SkillServiceImpl implements SkillService {
             throw param("附言不能包含敏感词");
         }
 
-        insertOperLog(inviter, invitee, skill, matchLevel, message);
+        writeInviteOperLog(inviter, invitee, skill, matchLevel, message);
         insertInviteMessage(inviter, invitee, skill, myOffer, message);
     }
 
     /**
-     * 邀约记录：写入 t_oper_log 留痕（受 15 张表上限约束，不单独建邀约表）。
+     * 记录邀约操作日志到切面上下文，由 @OperLog 切面在事务提交后异步落库。
+     * 这里只采集一次，避免与切面兜底日志重复。
      */
-    private void insertOperLog(User inviter, User invitee, Skill skill,
-                               int matchLevel, String message) {
-        OperLog log = new OperLog();
-        log.setUserId(inviter.getId());
-        log.setUserName(inviter.getAccount());
-        log.setRole(inviter.getRole());
-        log.setOperType(OPER_TYPE_SKILL_INVITE);
+    private void writeInviteOperLog(User inviter, User invitee, Skill skill,
+                                    int matchLevel, String message) {
         String desc = "技能互换邀约 skillId=" + skill.getId()
                 + " 接收人=" + invitee.getAccount()
                 + " 匹配度=" + matchLevel;
         if (!message.isEmpty()) {
             desc = desc + " 附言=" + message;
         }
-        log.setOperDesc(limitLength(desc, OPER_DESC_MAX_LENGTH));
-        log.setClientIp(null);
-        operLogMapper.insert(log);
+        OperLogContext.record(inviter, OPER_TYPE_SKILL_INVITE,
+                limitLength(desc, OPER_DESC_MAX_LENGTH));
     }
 
     /**

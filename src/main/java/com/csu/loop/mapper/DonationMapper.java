@@ -40,6 +40,18 @@ public interface DonationMapper {
                               @Param("status") Integer status);
 
     /**
+     * 按捐赠人分页查询本人的捐赠申请，按主键倒序。
+     */
+    List<Donation> selectByDonorId(@Param("donorId") Integer donorId,
+                                   @Param("offset") long offset,
+                                   @Param("pageSize") int pageSize);
+
+    /**
+     * 捐赠人本人的捐赠申请总数。
+     */
+    long countByDonorId(@Param("donorId") Integer donorId);
+
+    /**
      * 审核通过：仅待审核申请可更新，同时写入用途与凭证号。
      *
      * @return 影响行数，0 表示状态已变化或记录不存在

@@ -1,5 +1,6 @@
 target/
 uploads/
+node_modules/
 .idea/
 *.iml
 *.log
@@ -9,6 +10,7 @@ uploads/
 /mysql57/
 /_mysql_data/
 /_mysql_tmp/
+/sql/backups/
 
 # 构建产物
 *.war

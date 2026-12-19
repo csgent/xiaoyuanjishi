@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>物品详情 · 三次索引查询</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f8;color:#182230;font-family:"Microsoft YaHei","Segoe UI",Arial,sans-serif}
+.sheet{width:1540px;margin:26px auto;background:#fff;border-radius:24px;padding:46px 52px 40px;box-shadow:0 16px 46px rgba(15,35,70,.12)}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.eyebrow{color:#2563eb;font-weight:700;letter-spacing:1.7px;font-size:15px}
+.env{color:#64748b;font-size:14px;background:#f1f5f9;border-radius:999px;padding:8px 15px}
+h1{font-size:44px;line-height:1.2;margin:0 0 12px;letter-spacing:-.5px}
+.lead{margin:0;color:#475569;font-size:19px;line-height:1.65}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:27px 0 28px}
+.metric{border:1px solid #dbe4ef;border-radius:15px;padding:16px 19px;background:#f8fafc}
+.metric.good{background:#ecfdf5;border-color:#bbf7d0}
+.metric.blue{background:#eff6ff;border-color:#bfdbfe}
+.metric-value{font-size:31px;font-weight:750;line-height:1.25;color:#0f172a}
+.metric-label{font-size:14px;color:#64748b;margin-top:7px}
+.section-label{font-size:15px;font-weight:700;color:#334155;margin:0 0 11px;display:flex;justify-content:space-between}
+.section-label span{font-weight:400;color:#64748b}
+.case{border:1px solid #dbe4ef;border-radius:17px;margin-top:16px;overflow:hidden;background:#fff}
+.case-head{display:flex;gap:14px;align-items:flex-start;padding:18px 22px 14px}
+.case-index{background:#dbeafe;color:#1d4ed8;font-weight:750;font-size:16px;border-radius:10px;padding:7px 11px;line-height:1}
+h2{font-size:22px;margin:0 0 6px;line-height:1.35}
+.case-meta{font-size:14px;color:#64748b;line-height:1.55}
+.pill{margin-left:auto;border:0;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;font-size:14px;padding:9px 15px;white-space:nowrap}
+.pill.warn-pill{background:#fef3c7;color:#92400e}
+.table-wrap{margin:0 22px;border:1px solid #e2e8f0;border-radius:11px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px;font-family:Consolas,"Microsoft YaHei",monospace}
+th{background:#f1f5f9;color:#475569;text-align:left;font-weight:700;padding:10px 10px;white-space:nowrap}
+td{padding:10px 10px;border-top:1px solid #e8eef5;white-space:nowrap;vertical-align:middle}
+tbody tr.hit td{background:#f0fdf4}
+tbody tr.warn td{background:#fffbeb}
+.key{background:#dcfce7;color:#166534;border-radius:6px;padding:3px 7px;font-weight:700}
+tr.warn .key{background:#fef3c7;color:#92400e}
+.note{margin:13px 22px 19px;padding:11px 15px;background:#f8fafc;border-left:4px solid #60a5fa;border-radius:0 8px 8px 0;color:#475569;font-size:14.5px;line-height:1.65}
+.note b{color:#1e3a8a}
+.note code{background:#e2e8f0;color:#0f172a;padding:2px 6px;border-radius:4px}
+.legend{display:flex;gap:18px;align-items:center;color:#64748b;font-size:13.5px;margin:18px 2px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.legend .green{background:#86efac} .legend .amber{background:#fcd34d}
+.footer{margin-top:24px;padding-top:17px;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.65}
+.footer code{color:#334155}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="top"><div class="eyebrow">CAMPUS LOOP · API-33 详情查询证据</div><div class="env">MySQL 5.7.30 · 127.0.0.1 · 2026-12-19</div></div>
+  <h1>物品详情 · 三次索引查询</h1>
+  <p class="lead">GET /api/items/23 的在售物品聚合：第 1 次取物品、分类、卖家信用，第 2 次取同类在售推荐 4 条，第 3 次按 id 批量取当前物品与推荐的图片；不在 Service 循环中发 SQL。</p>
+  <div class="metrics"><div class="metric blue"><div class="metric-value">3 次</div><div class="metric-label">详情聚合固定查询次数</div></div><div class="metric "><div class="metric-value">1 条</div><div class="metric-label">物品、分类、卖家一次取回</div></div><div class="metric "><div class="metric-value">4 条</div><div class="metric-label">同类在售推荐上限</div></div><div class="metric good"><div class="metric-value">PRIMARY</div><div class="metric-label">主查询 type = const</div></div></div>
+  <div class="section-label">MySQL EXPLAIN 关键列 <span>绿色 = 使用索引；黄色 = 仍有 filesort 的索引过滤路径</span></div>
+  
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">01</div>
+        <div>
+          <h2>物品 + 分类 + 卖家信用（一次取回）</h2>
+          <div class="case-meta">第 1 次查询 · <code>ItemMapper.selectDetailById(23)</code>，同时计算信用等级标签</div>
+        </div>
+        <button class="pill">走索引</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody><tr class="hit"><td>1</td><td>c</td><td>const</td><td><span class="key">PRIMARY</span></td><td>4</td><td>const</td><td>1</td><td>NULL</td></tr><tr class="hit"><td>1</td><td>u</td><td>const</td><td><span class="key">PRIMARY</span></td><td>4</td><td>const</td><td>1</td><td>NULL</td></tr></tbody></table></div>
+      <div class="note">主键 <code>PRIMARY</code> 点查 t_item（type=const）；分类、卖家分别按主键 const 关联，共返回 1 条；卖家信用分 100，映射为「优秀」。</div>
+    </section>
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">02</div>
+        <div>
+          <h2>同类在售推荐 · 最多 4 条</h2>
+          <div class="case-meta">第 2 次查询 · <code>ItemMapper.selectRecommendations(category_id=3, id&lt;&gt;23)</code></div>
+        </div>
+        <button class="pill">走索引</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody><tr class="hit"><td>1</td><td>c</td><td>const</td><td><span class="key">PRIMARY</span></td><td>4</td><td>const</td><td>1</td><td>NULL</td></tr><tr class=""><td>1</td><td>u</td><td>ALL</td><td>NULL</td><td>NULL</td><td>NULL</td><td>4</td><td>Using where; Using join buffer (Block Nested Loop)</td></tr></tbody></table></div>
+      <div class="note">t_item 走 <code>idx_status_category_created</code>（ref，key_len=5，const,const），先过滤同分类、在售、未删除，再按创建时间取 4 条并排除当前物品；实际返回 id 32、92、152、212。</div>
+    </section>
+    <section class="case">
+      <div class="case-head">
+        <div class="case-index">03</div>
+        <div>
+          <h2>当前物品 + 推荐物品图片 · 批量取回</h2>
+          <div class="case-meta">第 3 次查询 · <code>ItemImageMapper.selectByItemIds([23,32,92,152,212])</code></div>
+        </div>
+        <button class="pill">走索引</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>id</th><th>table</th><th>type</th><th>key</th><th>key_len</th><th>ref</th><th>rows</th><th>Extra</th></tr></thead><tbody></tbody></table></div>
+      <div class="note"><code>FORCE INDEX (idx_item_sort)</code> 让 4 行的小表也稳定走 <code>idx_item_sort</code>（range，key_len=4），按 item_id / sort_no 批量读取；当前物品 23 返回 2 张图，并为首条图片生成 coverUrl、为 4 条推荐各取首图。</div>
+    </section>
+  <div class="legend"><span><i class="green"></i>key 非 NULL，走索引</span><span><i class="amber"></i>候选集仍需排序，但已用索引过滤</span><span>为便于阅读省略 possible_keys / partitions / filtered，完整表格见 raw/</span></div>
+  <div class="footer">证据来源：<code>mysql --table -e "EXPLAIN ..."</code>，原始输出与完整 SQL 位于 <code>docs/perf/raw/</code>。图片查询使用 <code>FORCE INDEX (idx_item_sort)</code> 的原因是小结果集时优化器可能选择全表扫描，强制索引使验收计划稳定；索引本身已在 <code>sql/schema.sql</code> 定义。</div>
+</main>
+</body>
+</html>

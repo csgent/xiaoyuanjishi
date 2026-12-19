@@ -24,4 +24,12 @@
             #{id}
         </foreach>
     </select>
+
+    <select id="selectVisible" resultType="com.csu.loop.po.Category">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_category
+        WHERE is_show = 1
+        ORDER BY sort_no ASC, id ASC
+    </select>
 </mapper>

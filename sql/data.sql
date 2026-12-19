@@ -10,7 +10,7 @@
 --   4. 受手册“15 张业务表”上限约束，未单独建字典/邀约表；M05 另加 t_appointment_slot
 --      用于名额占位（见 schema.sql 说明），实际 16 张：
 --      6 条积分规则写入 t_credit_log（user_id=0，biz_no='RULE_DICT'）；
---      8 条消息模板写入 t_message（7 条公共模板 + M04 技能邀约，user_id=0，biz_no='TEMPLATE'）。
+--      12 条消息模板写入 t_message（含 M04 技能邀约、举报处置结果与成立通知、预约提醒、信用变动，user_id=0，biz_no='TEMPLATE'）。
 -- ============================================================
 
 SET NAMES utf8mb4;
@@ -112,7 +112,7 @@ REPLACE INTO `t_credit_log`
 (6, 0, -20, 0, 'TIMEOUT',      'RULE_DICT', '超时未处理 -20 分',      '2024-01-01 00:00:00');
 
 -- ------------------------------------------------------------
--- 5. 消息模板（8 条，存储在 t_message，user_id=0）
+-- 5. 消息模板（12 条，存储在 t_message，user_id=0）
 -- ------------------------------------------------------------
 REPLACE INTO `t_message`
 (`id`, `user_id`, `template_code`, `content`, `biz_no`, `is_read`, `created_at`) VALUES
@@ -123,4 +123,8 @@ REPLACE INTO `t_message`
 (5, 0, 'ORDER_BREACH',    '流转单 {orderNo} 因 {reason} 被判定违约，已扣减诚信积分。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
 (6, 0, 'AUDIT_RESULT',    '您的{target}审核结果为{result}，备注：{remark}。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
 (7, 0, 'DONATION_RESULT', '您的捐赠申请 {donationNo} 审核结果为{result}，凭证号：{credentialNo}。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
-(8, 0, 'SKILL_INVITE',    '{inviter}邀请您互换技能：TA可提供 {offerTags}。附言：{message}。', 'TEMPLATE', 0, '2024-01-01 00:00:00');
+(8, 0, 'SKILL_INVITE',    '{inviter}邀请您互换技能：TA可提供 {offerTags}。附言：{message}。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
+(9, 0, 'REPORT_RESULT',   '您提交的举报（编号 {reportId}）经核查不成立，已关闭。处置说明：{reason}。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
+(10, 0, 'REPORT_ACCEPTED', '举报（编号 {reportId}）处置结果：经核查成立，已对物品{target}采取下架措施。处置说明：{reason}。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
+(11, 0, 'APPOINTMENT_REMINDER', '温馨提醒：流转单 {orderNo} 的面交预约将于 {slotStart} 在 {place} 开始，请准时到场。', 'TEMPLATE', 0, '2024-01-01 00:00:00'),
+(12, 0, 'CREDIT_CHANGED', '您的诚信积分发生变动：{changeText}，当前积分 {afterScore}。业务单号：{bizNo}。', 'TEMPLATE', 0, '2024-01-01 00:00:00');

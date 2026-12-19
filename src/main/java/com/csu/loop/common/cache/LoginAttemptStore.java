@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 /**
  * 登录失败计数与锁定状态（M01 / P-02-06）。
  *
- * <p>计数写入 Redis 键 {@code loop:login:fail:{account}}，TTL 15 分钟；
- * Redis 不可用时自动退化为进程内 Map 并记录 warn，保证单机仍能限制暴力尝试。
- * 锁定语义：连续 5 次密码错误，锁定 15 分钟。</p>
+ * <p>计数写入 Redis 键 {@code loop:login:fail:{account}}（INCR 原子自增，整数计数，TTL 15 分钟）；
+ * 第 5 次失败达到阈值时把键的 TTL 续满 15 分钟作为锁定期，期间任何尝试都返回锁定。
+ * Redis 不可用时自动退化为进程内 Map（compute 原子更新）并记录 warn，保证单机仍能限制暴力尝试。</p>
  */
 @Component
 public class LoginAttemptStore {
@@ -42,15 +42,28 @@ public class LoginAttemptStore {
     }
 
     /**
-     * 记录一次密码错误；达到阈值时写入锁定截止时间。
+     * 记录一次密码错误；Redis 可用时用 INCR 原子计数，达到阈值后续满 TTL 形成锁定窗口。
+     * Redis 不可用时走本地 Map 的 compute 原子更新，避免读改写丢计数。
      */
     public void recordFailure(String account) {
         long now = System.currentTimeMillis();
-        Attempt current = load(account);
-        int failedCount = current != null && now - current.lastFailureAt <= WINDOW_MILLIS
-                ? current.failedCount + 1 : 1;
-        long lockedUntil = failedCount >= MAX_FAILED_ATTEMPTS ? now + LOCK_MILLIS : 0L;
-        save(account, new Attempt(failedCount, lockedUntil, now));
+        if (redisAllowed()) {
+            String key = RedisKeyBuilder.loginFail(account);
+            Long failedCount = redisSafeTemplate.incr(key, RedisKeyBuilder.LOGIN_FAIL_TTL);
+            if (failedCount != null) {
+                boolean locked = failedCount >= MAX_FAILED_ATTEMPTS;
+                if (locked) {
+                    // 第 5 次失败起把 TTL 续满一个锁定期，避免计数窗口先过期导致锁定提前解除。
+                    redisSafeTemplate.expire(key, RedisKeyBuilder.LOGIN_FAIL_TTL);
+                }
+                // 本地镜像一份，Redis 稍后故障时降级路径仍能识别已锁定账号。
+                fallback.put(account, new Attempt((int) Math.min(failedCount, Integer.MAX_VALUE),
+                        locked ? now + LOCK_MILLIS : 0L, now));
+                return;
+            }
+            degradedRetryAfter = System.currentTimeMillis() + DEGRADED_RETRY_MILLIS;
+        }
+        recordLocalFailure(account, now);
     }
 
     /**
@@ -68,6 +81,16 @@ public class LoginAttemptStore {
         return redisSafeTemplate.isDegraded();
     }
 
+    private void recordLocalFailure(String account, long now) {
+        fallback.compute(account, (key, current) -> {
+            Attempt normalized = normalize(current);
+            int failedCount = normalized != null && now - normalized.lastFailureAt <= WINDOW_MILLIS
+                    ? normalized.failedCount + 1 : 1;
+            long lockedUntil = failedCount >= MAX_FAILED_ATTEMPTS ? now + LOCK_MILLIS : 0L;
+            return new Attempt(failedCount, lockedUntil, now);
+        });
+    }
+
     private Attempt load(String account) {
         Attempt local = fallback.get(account);
         if (!redisAllowed()) {
@@ -82,18 +105,6 @@ public class LoginAttemptStore {
             return normalize(local);
         }
         return parse(raw.get());
-    }
-
-    private void save(String account, Attempt attempt) {
-        fallback.put(account, attempt);
-        if (!redisAllowed()) {
-            return;
-        }
-        boolean saved = redisSafeTemplate.set(RedisKeyBuilder.loginFail(account),
-                serialize(attempt), RedisKeyBuilder.LOGIN_FAIL_TTL);
-        if (!saved) {
-            degradedRetryAfter = System.currentTimeMillis() + DEGRADED_RETRY_MILLIS;
-        }
     }
 
     private boolean redisAllowed() {
@@ -114,13 +125,21 @@ public class LoginAttemptStore {
         return attempt;
     }
 
-    private String serialize(Attempt attempt) {
-        return attempt.failedCount + String.valueOf(FIELD_SEPARATOR)
-                + attempt.lockedUntil + FIELD_SEPARATOR + attempt.lastFailureAt;
-    }
-
     private Attempt parse(String raw) {
-        String[] parts = raw.split("\\|");
+        if (raw == null) {
+            return null;
+        }
+        String text = raw.trim();
+        long now = System.currentTimeMillis();
+        try {
+            // 新格式：Redis INCR 维护的整数失败次数，达到阈值即视为锁定（键 TTL 即锁定期）。
+            int failedCount = Integer.parseInt(text);
+            return new Attempt(failedCount,
+                    failedCount >= MAX_FAILED_ATTEMPTS ? Long.MAX_VALUE : 0L, now);
+        } catch (NumberFormatException ignored) {
+            // 兼容旧版 "failedCount|lockedUntil|lastFailureAt" 序列化格式，待其 TTL 自然过期。
+        }
+        String[] parts = text.split("\\|");
         if (parts.length != 3) {
             return null;
         }

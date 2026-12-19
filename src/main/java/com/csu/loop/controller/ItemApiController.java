@@ -6,11 +6,15 @@ import com.csu.loop.common.PageResult;
 import com.csu.loop.common.Result;
 import com.csu.loop.common.ResultCode;
 import com.csu.loop.dto.ItemRequest;
+import com.csu.loop.dto.ItemSearchQuery;
 import com.csu.loop.dto.ItemStatusRequest;
 import com.csu.loop.service.ItemFeedService;
+import com.csu.loop.service.ItemSearchService;
 import com.csu.loop.service.ItemService;
+import com.csu.loop.vo.ItemFilterOptionsVO;
 import com.csu.loop.vo.ItemCardVO;
 import com.csu.loop.vo.ItemDetailVO;
+import com.csu.loop.vo.ItemSearchResultVO;
 import com.csu.loop.vo.MyItemVO;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -24,6 +28,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 /**
  * 物品接口。只做参数接收与校验、调用 Service、封装 Result，不做业务判断。
  */
@@ -36,10 +42,13 @@ public class ItemApiController {
 
     private final ItemFeedService itemFeedService;
     private final ItemService itemService;
+    private final ItemSearchService itemSearchService;
 
-    public ItemApiController(ItemFeedService itemFeedService, ItemService itemService) {
+    public ItemApiController(ItemFeedService itemFeedService, ItemService itemService,
+                             ItemSearchService itemSearchService) {
         this.itemFeedService = itemFeedService;
         this.itemService = itemService;
+        this.itemSearchService = itemSearchService;
     }
 
     /**
@@ -50,15 +59,10 @@ public class ItemApiController {
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "6") int pageSize,
             @RequestParam(defaultValue = "all") String mode,
-            @RequestParam(required = false) Integer categoryId,
-            @RequestParam(defaultValue = "false") boolean empty,
-            @RequestParam(defaultValue = "false") boolean fail) {
-        if (fail) {
-            return Result.fail(ResultCode.SYSTEM_ERROR);
-        }
+            @RequestParam(required = false) Integer categoryId) {
         int safePageSize = Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE);
         PageResult<ItemCardVO> page = itemFeedService.list(
-                new PageQuery(pageNum, safePageSize), mode, categoryId, empty);
+                new PageQuery(pageNum, safePageSize), mode, categoryId);
         return Result.ok(page);
     }
 
@@ -85,11 +89,46 @@ public class ItemApiController {
     }
 
     /**
+     * API-31 关键词检索在售物品。分页与排序归一化由 Service 统一完成。
+     */
+    @GetMapping("/search")
+    public Result<ItemSearchResultVO> search(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer categoryId,
+            @RequestParam(required = false) String conditionLevel,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String campus,
+            @RequestParam(required = false) String sort,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "12") int pageSize) {
+        ItemSearchQuery query = new ItemSearchQuery();
+        query.setKeyword(keyword);
+        query.setCategoryId(categoryId);
+        query.setConditionLevel(conditionLevel);
+        query.setMinPrice(minPrice);
+        query.setMaxPrice(maxPrice);
+        query.setCampus(campus);
+        query.setSort(sort);
+        query.setPageNum(pageNum);
+        query.setPageSize(pageSize);
+        return Result.ok(itemSearchService.search(query));
+    }
+
+    /**
+     * API-32 物品筛选项字典。
+     */
+    @GetMapping("/filters")
+    public Result<ItemFilterOptionsVO> filters() {
+        return Result.ok(itemSearchService.filterOptions());
+    }
+
+    /**
      * 物品详情，已删除物品返回 30001。
      */
     @GetMapping("/{id}")
-    public Result<ItemDetailVO> detail(@PathVariable Integer id) {
-        return Result.ok(itemService.detail(id));
+    public Result<ItemDetailVO> detail(@PathVariable Integer id, HttpSession session) {
+        return Result.ok(itemService.detail(session, id));
     }
 
     /**

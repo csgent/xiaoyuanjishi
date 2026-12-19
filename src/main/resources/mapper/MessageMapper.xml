@@ -9,7 +9,7 @@
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO t_message (user_id, template_code, content, biz_no, is_read)
+        INSERT IGNORE INTO t_message (user_id, template_code, content, biz_no, is_read)
         VALUES (#{userId}, #{templateCode}, #{content}, #{bizNo}, #{isRead})
     </insert>
 
@@ -23,4 +23,36 @@
         ORDER BY id
         LIMIT 1
     </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*)
+        FROM t_message
+        WHERE user_id = #{userId}
+        <if test="isRead != null">
+          AND is_read = #{isRead}
+        </if>
+    </select>
+
+    <select id="selectPageByUserId" resultType="com.csu.loop.po.Message">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM t_message
+        WHERE user_id = #{userId}
+        <if test="isRead != null">
+          AND is_read = #{isRead}
+        </if>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <update id="markReadByIds">
+        UPDATE t_message
+        SET is_read = 1
+        WHERE user_id = #{userId}
+          AND is_read = 0
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
 </mapper>

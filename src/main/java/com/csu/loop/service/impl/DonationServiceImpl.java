@@ -12,9 +12,11 @@ import com.csu.loop.common.util.CredentialNoGenerator;
 import com.csu.loop.common.util.MaskUtil;
 import com.csu.loop.dto.DonationApplyRequest;
 import com.csu.loop.dto.DonationReviewRequest;
+import com.csu.loop.mapper.DonationAuditMapper;
 import com.csu.loop.mapper.DonationMapper;
 import com.csu.loop.mapper.ItemMapper;
 import com.csu.loop.mapper.UserMapper;
+import com.csu.loop.po.DonationAudit;
 import com.csu.loop.po.Donation;
 import com.csu.loop.po.Item;
 import com.csu.loop.po.User;
@@ -50,6 +52,8 @@ import java.util.stream.Collectors;
  *   <li>社团数据权限在本类校验（club_id 与记录不一致返回 60002），不依赖前端隐藏；</li>
  *   <li>审核通过/驳回均为条件更新（WHERE status=0），同一申请重复审核返回 40002，
  *       且不会生成第二个凭证号；</li>
+ *   <li>审核通过/驳回成功后，在同一事务内写入 t_donation_audit 不可变审核事件，
+ *       供看板捐赠量按审核时间统计；</li>
  *   <li>凭证 PDF 在下载时按需渲染，渲染失败不影响已生效的审核结果。</li>
  * </ul>
  */
@@ -60,6 +64,7 @@ public class DonationServiceImpl implements DonationService {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final DonationMapper donationMapper;
+    private final DonationAuditMapper donationAuditMapper;
     private final ItemMapper itemMapper;
     private final UserMapper userMapper;
     private final NotificationService notificationService;
@@ -67,12 +72,14 @@ public class DonationServiceImpl implements DonationService {
     private final CredentialNoGenerator credentialNoGenerator;
 
     public DonationServiceImpl(DonationMapper donationMapper,
+                               DonationAuditMapper donationAuditMapper,
                                ItemMapper itemMapper,
                                UserMapper userMapper,
                                NotificationService notificationService,
                                DonationPdfService donationPdfService,
                                CredentialNoGenerator credentialNoGenerator) {
         this.donationMapper = donationMapper;
+        this.donationAuditMapper = donationAuditMapper;
         this.itemMapper = itemMapper;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
@@ -204,6 +211,8 @@ public class DonationServiceImpl implements DonationService {
             throw new BusinessException(ResultCode.DONATION_CREDENTIAL_CONFLICT, "凭证号生成冲突，请稍后重试");
         }
 
+        recordAudit(donation.getId(), DonationStatus.APPROVED);
+
         // 审核通过 = 捐赠完成：物品从锁定(2)置为已下架(3)，与流转完成态保持一致。
         if (itemMapper.updateStatus(donation.getItemId(), ItemStatus.LOCKED, ItemStatus.OFF_SHELF) != 1) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID, "物品状态异常，无法完成捐赠");
@@ -224,6 +233,7 @@ public class DonationServiceImpl implements DonationService {
         if (rows != 1) {
             throw new BusinessException(ResultCode.ORDER_STATUS_INVALID, "该申请已审核，请勿重复操作");
         }
+        recordAudit(donation.getId(), DonationStatus.REJECTED);
         if (itemMapper.updateStatus(donation.getItemId(), ItemStatus.LOCKED, ItemStatus.ON_SALE) != 1) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID, "物品状态异常，无法解锁");
         }
@@ -233,6 +243,16 @@ public class DonationServiceImpl implements DonationService {
         variables.put("result", "驳回");
         variables.put("credentialNo", "无");
         notificationService.send(donation.getDonorId(), "DONATION_RESULT", "D" + donation.getId(), variables);
+    }
+
+    /**
+     * 记录不可变审核事件：调用方已在本类 public review 方法的同一事务内完成状态条件更新。
+     */
+    private void recordAudit(Integer donationId, int auditResult) {
+        DonationAudit audit = new DonationAudit();
+        audit.setDonationId(donationId);
+        audit.setAuditResult(auditResult);
+        donationAuditMapper.insert(audit);
     }
 
     /**

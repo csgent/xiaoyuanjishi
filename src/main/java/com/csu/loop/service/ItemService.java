@@ -2,7 +2,10 @@ package com.csu.loop.service;
 
 import com.csu.loop.common.PageQuery;
 import com.csu.loop.common.PageResult;
+import com.csu.loop.dto.ItemAuditRequest;
+import com.csu.loop.dto.ItemBatchApproveRequest;
 import com.csu.loop.dto.ItemRequest;
+import com.csu.loop.dto.ItemRejectRequest;
 import com.csu.loop.vo.ItemDetailVO;
 import com.csu.loop.vo.MyItemVO;
 import jakarta.servlet.http.HttpSession;
@@ -40,17 +43,29 @@ public interface ItemService {
     PageResult<MyItemVO> listMine(HttpSession session, Integer status, PageQuery query);
 
     /**
-     * 物品详情，已删除物品按不存在处理。
+     * 物品详情。仅在售物品对所有人可见，其余状态只对发布者本人和管理员可见；
+     * 无权限或已删除时按不存在处理。
      */
-    ItemDetailVO detail(Integer itemId);
+    ItemDetailVO detail(HttpSession session, Integer itemId);
 
     /**
-     * 管理员待审核物品分页，每页 12 条。
+     * 管理员待审核物品分页，每页 12 条，按提交时间升序，附带发布人信用分与历史违规次数。
      */
     PageResult<MyItemVO> listPending(PageQuery query);
 
     /**
-     * 管理员审核：通过置为在售，驳回置为已下架。仅待审核物品可审核。
+     * 管理员单条审核：通过置为在售；驳回等价于单条驳回，必须说明理由。
      */
-    void audit(Integer itemId, Boolean approved);
+    void audit(HttpSession session, Integer itemId, ItemAuditRequest request);
+
+    /**
+     * 管理员单条驳回：必须说明理由，状态置为 3（下架，默认）或 4（删除），
+     * 关闭该物品的待处理举报并通知发布人。
+     */
+    void reject(HttpSession session, Integer itemId, ItemRejectRequest request);
+
+    /**
+     * 管理员批量通过：单事务内逐条条件更新 0→1，任一条失败整体回滚。
+     */
+    void batchApprove(HttpSession session, ItemBatchApproveRequest request);
 }

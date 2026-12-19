@@ -1,6 +1,7 @@
 package com.csu.loop.service.impl;
 
 import com.csu.loop.common.AppointmentStatus;
+import com.csu.loop.common.OrderStatus;
 import com.csu.loop.common.util.CreditRuleEngine;
 import com.csu.loop.mapper.AppointmentMapper;
 import com.csu.loop.mapper.AppointmentSlotMapper;
@@ -94,25 +95,49 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
 
     /**
      * 在独立事务内关闭一条超时预约；返回 true 表示预约已置为失效。
+     *
+     * <p>待面交的流转单必须先走违约关单：关单内部会同步取消预约、释放时段并成对解锁物品，
+     * 三步要么一起提交、要么一起回滚。关单失败时抛出异常回滚，预约保持待核销状态，
+     * 由下一轮扫描重试，避免出现“预约已取消、流转单仍待面交、物品仍锁定”的半成功。</p>
      */
     private boolean expireOne(Appointment appointment) {
-        if (appointmentMapper.updateStatus(
-                appointment.getId(), AppointmentStatus.PENDING,
+        Order order = orderMapper.selectById(appointment.getOrderId());
+        if (order == null) {
+            LOG.warn("超时预约对应的流转单不存在，appointmentId=" + appointment.getId());
+            return cancelStaleAppointment(appointment);
+        }
+        if (Integer.valueOf(OrderStatus.MEETING).equals(order.getOrderStatus())) {
+            if (!orderService.tryCloseAsBreach(order.getId(), BREACH_REASON)) {
+                throw new IllegalStateException("关闭超时流转单失败，appointmentId="
+                        + appointment.getId());
+            }
+            return penalizeNoShow(order);
+        }
+        if (isTerminal(order.getOrderStatus())) {
+            LOG.warn("超时预约对应的流转单已终结，仅取消残留预约，appointmentId="
+                    + appointment.getId() + "，orderStatus=" + order.getOrderStatus());
+            return cancelStaleAppointment(appointment);
+        }
+        throw new IllegalStateException("超时预约对应的流转单状态异常，appointmentId="
+                + appointment.getId() + "，orderStatus=" + order.getOrderStatus());
+    }
+
+    /**
+     * 取消仍未核销的预约并释放时段；预约已被其他流程处理时返回 false，不重复释放名额。
+     */
+    private boolean cancelStaleAppointment(Appointment appointment) {
+        if (appointmentMapper.updateStatus(appointment.getId(), AppointmentStatus.PENDING,
                 AppointmentStatus.CANCELLED) != 1) {
             return false;
         }
         appointmentSlotMapper.releaseSlot(appointment.getSlotStart(), appointment.getPlace());
+        return true;
+    }
 
-        Order order = orderMapper.selectById(appointment.getOrderId());
-        if (order == null) {
-            LOG.warn("超时预约对应的流转单不存在，appointmentId=" + appointment.getId());
-            return true;
-        }
-        if (!orderService.tryCloseAsBreach(order.getId(), BREACH_REASON)) {
-            LOG.warn("超时预约对应的流转单已不在待面交状态，appointmentId="
-                    + appointment.getId());
-            return true;
-        }
+    /**
+     * 违约关单成功后的扣分与通知；关单与扣分同事务，通知失败不影响已提交的违约状态。
+     */
+    private boolean penalizeNoShow(Order order) {
         creditService.change(order.getInitiatorId(), creditRuleEngine.delta(RULE_NO_SHOW),
                 RULE_NO_SHOW, order.getOrderNo(), MESSAGE_NO_SHOW);
 
@@ -124,5 +149,11 @@ public class AppointmentExpiryServiceImpl implements AppointmentExpiryService {
         notificationService.send(order.getReceiverId(), TEMPLATE_ORDER_BREACH,
                 order.getOrderNo(), variables);
         return true;
+    }
+
+    private static boolean isTerminal(Integer orderStatus) {
+        return Integer.valueOf(OrderStatus.COMPLETED).equals(orderStatus)
+                || Integer.valueOf(OrderStatus.CANCELLED).equals(orderStatus)
+                || Integer.valueOf(OrderStatus.BREACH).equals(orderStatus);
     }
 }

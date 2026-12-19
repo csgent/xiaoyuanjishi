@@ -9,7 +9,6 @@
         return;
     }
 
-    var PAGE_SIZE = 6;
     var state = {
         pageNum: 1,
         mode: 'all',
@@ -34,9 +33,14 @@
         return;
     }
 
+    var PAGE_SIZE = parseInt($grid.attr('data-page-size'), 10) || 6;
     state.pageNum = parseInt($grid.attr('data-page'), 10) || 1;
+    state.mode = $grid.attr('data-mode') || 'all';
+    state.categoryId = parseInt($grid.attr('data-category'), 10) || 0;
     state.pendingPage = state.pageNum;
     state.hasContent = $grid.find('.item-card').length > 0;
+    setMode(state.mode);
+    setCategory(state.categoryId);
 
     if (!state.hasContent) {
         $grid.prop('hidden', true);
@@ -52,10 +56,13 @@
         var detailUrl = App.url('/items/' + item.id);
 
         $card.find('[data-item-link]').attr('href', detailUrl).attr('data-item-link', item.id);
+        $card.find('[data-item-link]')
+            .attr('data-track-item', item.id)
+            .attr('data-track-action', 'view');
         $card.find('.item-card__media').attr('aria-label', '查看 ' + (item.title || '闲置'));
 
         var $img = $card.find('.item-card__media img');
-        $img.attr('src', App.url(item.coverUrl || '/static/img/empty-box.svg'))
+        $img.attr('src', App.imageUrl(item.coverUrl))
             .attr('alt', item.title || '闲置物品');
         $img.on('error', function () {
             $(this).off('error').attr('src', App.url('/static/img/empty-box.svg'));
@@ -76,10 +83,6 @@
         $card.find('.item-price__note').text(item.priceNote || '');
         $card.find('.item-owner .avatar').text(item.ownerInitial || '同');
         $card.find('.js-owner').text(item.ownerName || '');
-
-        $card.find('[data-favorite]')
-            .attr('data-favorite', item.id)
-            .attr('aria-label', '收藏 ' + (item.title || '该闲置'));
 
         return $card;
     }
@@ -339,6 +342,40 @@
     }
 
     /* ----------------------------------------------------------------------
+       行为上报：浏览/收藏由页面点击触发，失败静默降级，不影响正常使用
+       ---------------------------------------------------------------------- */
+    function reportBehavior(itemId, action) {
+        var id = parseInt(itemId, 10);
+        if (!id) {
+            return;
+        }
+        var payload = JSON.stringify({itemId: id, action: action || 'view'});
+        var endpoint = App.url('api/track');
+
+        if (navigator.sendBeacon && window.Blob) {
+            try {
+                var blob = new Blob([payload], {type: 'application/json'});
+                if (navigator.sendBeacon(endpoint, blob)) {
+                    return;
+                }
+            } catch (ignore) {
+                // 旧浏览器或不支持 sendBeacon 的环境走 AJAX。
+            }
+        }
+
+        App.request({
+            method: 'POST',
+            url: endpoint,
+            data: payload,
+            contentType: 'application/json',
+            processData: false,
+            silent: true
+        }).catch(function () {
+            // 行为上报失败不打断浏览，下一次访问首页自动回落热门榜。
+        });
+    }
+
+    /* ----------------------------------------------------------------------
        事件
        ---------------------------------------------------------------------- */
     $pagerWrap.on('click.app', 'a[data-page]', function (event) {
@@ -385,7 +422,14 @@
         load(1);
     });
 
-    
+    $(function () {
+        $(document).on('click.appTrack', '[data-track-item]', function () {
+            var $target = $(this);
+            reportBehavior($target.attr('data-track-item'),
+                $target.attr('data-track-action') || 'view');
+        });
+
+    });
 
     /* 首屏分页的当前页可能与 data-page 不一致时，以服务端为准 */
     if (window.history && window.history.replaceState) {

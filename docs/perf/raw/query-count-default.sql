@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM t_item i WHERE i.status=1 AND i.is_deleted=0

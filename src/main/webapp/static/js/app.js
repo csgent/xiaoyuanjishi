@@ -134,7 +134,7 @@
         return new Promise(function (resolve, reject) {
             var headers = $.extend({}, opts.headers, {'X-Requested-With': 'XMLHttpRequest'});
 
-            $.ajax({
+            var ajaxOptions = {
                 url: opts.url,
                 method: method,
                 data: opts.data,
@@ -194,7 +194,14 @@
                     }
                     reject(failure);
                 }
-            });
+            };
+            if (opts.contentType) {
+                ajaxOptions.contentType = opts.contentType;
+            }
+            if (typeof opts.processData === 'boolean') {
+                ajaxOptions.processData = opts.processData;
+            }
+            $.ajax(ajaxOptions);
         });
     }
 
@@ -204,6 +211,37 @@
 
     function post(url, data, options) {
         return request($.extend({}, options, {url: url, method: 'POST', data: data}));
+    }
+
+    function sendJson(method, path, data, options) {
+        return request($.extend({}, options, {
+            url: path,
+            method: method,
+            contentType: 'application/json',
+            data: data === undefined ? undefined : JSON.stringify(data)
+        }));
+    }
+
+    function put(path, data, options) {
+        return sendJson('PUT', path, data, options);
+    }
+
+    function del(path, data, options) {
+        return sendJson('DELETE', path, data, options);
+    }
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function goLogin() {
+        var next = window.location.pathname + window.location.search;
+        window.location.href = url('login') + '?next=' + encodeURIComponent(next);
     }
 
     /* ----------------------------------------------------------------------
@@ -272,6 +310,19 @@
         return (contextPath + '/' + path).replace(/\/{2,}/g, '/');
     }
 
+    function imageUrl(path) {
+        if (!path) {
+            return url('/static/img/empty-box.svg');
+        }
+        if (/^(https?:)?\/\//.test(path) || path.indexOf('data:') === 0) {
+            return path;
+        }
+        if (contextPath && (path === contextPath || path.indexOf(contextPath + '/') === 0)) {
+            return path;
+        }
+        return url(path);
+    }
+
     function debounce(fn, wait) {
         var timer = null;
         return function () {
@@ -317,7 +368,7 @@
                 });
             })
             .on('click.app', '[data-action="messages"]', function () {
-                toast('你有一条新的流转提醒，请到消息中心查看。', 'info');
+                window.location.href = url('messages');
             })
             .on('click.app', '[data-action="logout"]', function () {
                 confirmDialog({
@@ -328,19 +379,14 @@
                     if (!confirmed) {
                         return;
                     }
-                    toast('退出登录功能将在接入登录后启用。', 'info');
+                    post(url('api/auth/logout')).then(function () {
+                        window.location.href = url('/');
+                    }, function (error) {
+                        if (error && error.code === 10001) {
+                            window.location.href = url('/');
+                        }
+                    });
                 });
-            })
-            .on('click.app', '[data-favorite]', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                var $btn = $(this);
-                var active = $btn.toggleClass('is-active').hasClass('is-active');
-                $btn.attr('aria-label', active ? '取消收藏' : '收藏');
-                toast(active ? '已加入收藏' : '已取消收藏', active ? 'success' : 'info', 1800);
-            })
-            .on('click.app', '[data-demo-retry]', function () {
-                toast('演示：已重新发起请求，已有内容保持不变。', 'success');
             })
             .on('submit.app', '#heroSearch', function (event) {
                 event.preventDefault();
@@ -349,11 +395,11 @@
                     toast('先输入想找的物品或关键词。', 'warning');
                     return;
                 }
-                toast('正在搜索“' + keyword + '”，集市搜索页即将开放。', 'info', 2400);
+                window.location.href = url('search') + '?keyword=' + encodeURIComponent(keyword);
             })
             .on('change.app', '#sortSelect', function () {
-                var label = $(this).find('option:selected').text();
-                toast('已切换排序：' + label, 'info', 1800);
+                var value = $(this).val();
+                window.location.href = url('search') + '?sort=' + encodeURIComponent(value);
             })
             .on('click.app', '[data-pager] a[data-page]', function (event) {
                 var href = $(this).attr('href') || '';
@@ -371,9 +417,15 @@
     window.App = {
         ctx: contextPath,
         url: url,
+        imageUrl: imageUrl,
         request: request,
         get: get,
         post: post,
+        put: put,
+        del: del,
+        sendJson: sendJson,
+        escapeHtml: escapeHtml,
+        goLogin: goLogin,
         toast: toast,
         confirm: confirmDialog,
         errorText: errorText,

@@ -18,6 +18,11 @@ public interface OrderMapper {
     Order selectById(@Param("id") Integer id);
 
     /**
+     * 按主键查询并加行锁，用于创建预约时串行化同一流转单的并发操作。
+     */
+    Order selectByIdForUpdate(@Param("id") Integer id);
+
+    /**
      * 按主键批量查询。
      */
     List<Order> selectByIds(@Param("ids") List<Integer> ids);

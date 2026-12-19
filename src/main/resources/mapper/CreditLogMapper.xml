@@ -10,6 +10,43 @@
         VALUES (#{userId}, #{changeValue}, #{afterValue}, #{ruleCode}, #{bizNo}, #{remark})
     </insert>
 
+    <insert id="insertIgnore" parameterType="com.csu.loop.po.CreditLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO t_credit_log
+            (user_id, change_value, after_value, rule_code, biz_no, remark)
+        VALUES (#{userId}, #{changeValue}, #{afterValue}, #{ruleCode}, #{bizNo}, #{remark})
+    </insert>
+
+    <update id="updateAfterValue">
+        UPDATE t_credit_log
+        SET after_value = #{afterValue}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*)
+        FROM t_credit_log
+        WHERE user_id = #{userId}
+          AND NOT (user_id = 0 AND biz_no = 'RULE_DICT')
+    </select>
+
+    <select id="countViolationsByUser" resultType="int">
+        SELECT COUNT(*)
+        FROM t_credit_log
+        WHERE user_id = #{userId}
+          AND change_value &lt; 0
+          AND NOT (user_id = 0 AND biz_no = 'RULE_DICT')
+    </select>
+
+    <select id="selectPageByUserId" resultType="com.csu.loop.po.CreditLog">
+        SELECT id, user_id, change_value, after_value, rule_code, biz_no, remark, created_at
+        FROM t_credit_log
+        WHERE user_id = #{userId}
+          AND NOT (user_id = 0 AND biz_no = 'RULE_DICT')
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
     <select id="countByBizNo" resultType="int">
         SELECT COUNT(*)
         FROM t_credit_log

@@ -26,6 +26,10 @@ public class ItemDetailVO {
     private String createdAt;
     private String coverUrl;
     private List<String> images = new ArrayList<>();
+    private String sellerNickname;
+    private Integer sellerCreditScore;
+    private String sellerCreditLevel;
+    private List<ItemRecommendationVO> recommendations = new ArrayList<>();
 
     public Integer getId() {
         return id;
@@ -161,5 +165,37 @@ public class ItemDetailVO {
 
     public void setImages(List<String> images) {
         this.images = images == null ? new ArrayList<>() : images;
+    }
+
+    public String getSellerNickname() {
+        return sellerNickname;
+    }
+
+    public void setSellerNickname(String sellerNickname) {
+        this.sellerNickname = sellerNickname;
+    }
+
+    public Integer getSellerCreditScore() {
+        return sellerCreditScore;
+    }
+
+    public void setSellerCreditScore(Integer sellerCreditScore) {
+        this.sellerCreditScore = sellerCreditScore;
+    }
+
+    public String getSellerCreditLevel() {
+        return sellerCreditLevel;
+    }
+
+    public void setSellerCreditLevel(String sellerCreditLevel) {
+        this.sellerCreditLevel = sellerCreditLevel;
+    }
+
+    public List<ItemRecommendationVO> getRecommendations() {
+        return recommendations;
+    }
+
+    public void setRecommendations(List<ItemRecommendationVO> recommendations) {
+        this.recommendations = recommendations == null ? new ArrayList<>() : recommendations;
     }
 }

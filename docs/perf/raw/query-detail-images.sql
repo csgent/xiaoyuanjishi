@@ -1,0 +1,1 @@
+SELECT id,item_id,img_url,sort_no,created_at FROM t_item_image FORCE INDEX (idx_item_sort) WHERE item_id IN (23,32,92,152,212) ORDER BY item_id ASC,sort_no ASC,id ASC
